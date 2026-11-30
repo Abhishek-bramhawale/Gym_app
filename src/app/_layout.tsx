@@ -93,7 +93,9 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="index" />
         <Stack.Screen name="add-member" />
+        <Stack.Screen name="add-payment" />
         <Stack.Screen name="member/[id]" />
+        <Stack.Screen name="receipt/[id]" />
       </Stack>
       <AppToast />
     </>

@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -12,8 +12,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PaymentsTab } from '@/components/member/payments-tab';
+import { PhotosTab } from '@/components/member/photos-tab';
 import { ageFromDob } from '@/lib/add-days';
 import { openCall, openWhatsApp } from '@/lib/contact';
+import { formatINR } from '@/lib/format';
 import { formatDayMonth, todayIST } from '@/lib/ist';
 import { capturePhoto, pickFromGallery } from '@/lib/image';
 import { planLabel } from '@/lib/member-status';
@@ -22,24 +25,25 @@ import { supabase } from '@/lib/supabase';
 import { useAppTheme } from '@/lib/theme-context';
 import { useUiStore } from '@/store/ui-store';
 
-function formatINR(n: number) {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 0,
-  }).format(n);
-}
-
 const TABS = ['Overview', 'Payments', 'Photos', 'History'] as const;
 
 export default function MemberProfileScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, tab: tabParam } = useLocalSearchParams<{ id: string; tab?: string }>();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { isDark } = useAppTheme();
   const showToast = useUiStore((s) => s.showToast);
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Overview');
+  const initialTab = TABS.includes(tabParam as (typeof TABS)[number])
+    ? (tabParam as (typeof TABS)[number])
+    : 'Overview';
+  const [tab, setTab] = useState<(typeof TABS)[number]>(initialTab);
   const [uploading, setUploading] = useState(false);
+
+  useEffect(() => {
+    if (TABS.includes(tabParam as (typeof TABS)[number])) {
+      setTab(tabParam as (typeof TABS)[number]);
+    }
+  }, [tabParam]);
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['member-detail', id],
@@ -225,7 +229,8 @@ export default function MemberProfileScreen() {
                 icon: 'refresh' as const,
                 bg: 'bg-primary',
                 color: '#FFFFFF',
-                onPress: () => showToast('Coming soon'),
+                onPress: () =>
+                  router.push(`/add-payment?memberId=${id}` as `/add-payment?memberId=${string}`),
               },
               {
                 key: 'due',
@@ -233,7 +238,8 @@ export default function MemberProfileScreen() {
                 icon: 'wallet' as const,
                 bg: 'bg-app-chip dark:bg-dark-elevated',
                 color: isDark ? '#FFF' : '#1A1A1A',
-                onPress: () => showToast('Coming soon'),
+                onPress: () =>
+                  router.push(`/add-payment?memberId=${id}` as `/add-payment?memberId=${string}`),
               },
             ].map((action) => (
               <Pressable key={action.key} className="items-center" onPress={action.onPress}>
@@ -336,6 +342,10 @@ export default function MemberProfileScreen() {
                 ) : null}
               </View>
             </>
+          ) : tab === 'Payments' ? (
+            <PaymentsTab member={data} />
+          ) : tab === 'Photos' ? (
+            <PhotosTab member={data} />
           ) : (
             <View className="items-center rounded-3xl bg-white py-12 dark:bg-dark-card">
               <Text className="text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_400Regular' }}>

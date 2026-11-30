@@ -30,11 +30,42 @@ export async function capturePhoto(): Promise<string | null> {
   return compressPhoto(result.assets[0].uri);
 }
 
+export async function pickTransformationSource(
+  source: 'camera' | 'gallery'
+): Promise<string | null> {
+  if (source === 'gallery') {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) return null;
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 1,
+    });
+    if (result.canceled || !result.assets[0]?.uri) return null;
+    return compressPhotoLarge(result.assets[0].uri);
+  }
+
+  const permission = await ImagePicker.requestCameraPermissionsAsync();
+  if (!permission.granted) return null;
+  const result = await ImagePicker.launchCameraAsync({ quality: 1 });
+  if (result.canceled || !result.assets[0]?.uri) return null;
+  return compressPhotoLarge(result.assets[0].uri);
+}
+
 export async function compressPhoto(uri: string): Promise<string> {
   const manipulated = await ImageManipulator.manipulateAsync(
     uri,
     [{ resize: { width: 800 } }],
     { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG }
+  );
+  return manipulated.uri;
+}
+
+/** Transformation photos: ~2048px wide, 90% quality */
+export async function compressPhotoLarge(uri: string): Promise<string> {
+  const manipulated = await ImageManipulator.manipulateAsync(
+    uri,
+    [{ resize: { width: 2048 } }],
+    { compress: 0.9, format: ImageManipulator.SaveFormat.JPEG }
   );
   return manipulated.uri;
 }

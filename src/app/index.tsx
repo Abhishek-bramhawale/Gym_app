@@ -1,15 +1,25 @@
-import { Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Redirect } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 
-export default function HomeScreen() {
-  return (
-    <SafeAreaView className="flex-1 bg-white">
-      <View className="flex-1 items-center justify-center px-6">
-        <Text className="text-3xl font-bold text-primary">HI-FI FITNESS</Text>
-        <Text className="mt-2 text-center text-base text-neutral-500">
-          Gym management — project scaffold ready
-        </Text>
+import { supabase } from '@/lib/supabase';
+
+export default function Index() {
+  const [hasSession, setHasSession] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setHasSession(!!data.session);
+    });
+  }, []);
+
+  if (hasSession === null) {
+    return (
+      <View className="flex-1 items-center justify-center bg-[#F7F7F8]">
+        <ActivityIndicator color="#E0301E" />
       </View>
-    </SafeAreaView>
-  );
+    );
+  }
+
+  return <Redirect href={hasSession ? '/(tabs)' : '/(auth)/login'} />;
 }

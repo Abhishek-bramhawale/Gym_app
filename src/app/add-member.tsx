@@ -1,0 +1,711 @@
+import { Ionicons } from '@expo/vector-icons';
+import { zodResolver } from '@hookform/resolvers/zod';
+import DateTimePicker from '@react-native-community/datetimepicker';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Image } from 'expo-image';
+import { useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  ScrollView,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { z } from 'zod';
+
+import { StepIndicator } from '@/components/add-member/step-indicator';
+import { formatDayMonth, todayIST } from '@/lib/ist';
+import { capturePhoto, pickFromGallery } from '@/lib/image';
+import { createMemberWithPlan } from '@/lib/queries/create-member';
+import { fetchActivePlans } from '@/lib/queries/plans';
+import { useAppTheme } from '@/lib/theme-context';
+import { useUiStore } from '@/store/ui-store';
+import type { PlanRow } from '@/types/plans';
+
+const detailsSchema = z.object({
+  full_name: z.string().trim().min(1, 'Name is required'),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\d{10}$/, 'Phone must be exactly 10 digits'),
+  whatsapp: z.string().trim(),
+  sameAsPhone: z.boolean(),
+  gender: z.enum(['Male', 'Female', 'Other']).nullable(),
+  joining_date: z.string(),
+  batch: z.enum(['Morning', 'Evening']).nullable(),
+  dob: z.string().nullable(),
+  address: z.string().nullable(),
+});
+
+type DetailsForm = z.infer<typeof detailsSchema>;
+
+function formatINR(n: number) {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0,
+  }).format(n);
+}
+
+export default function AddMemberScreen() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { isDark } = useAppTheme();
+  const showToast = useUiStore((s) => s.showToast);
+
+  const [step, setStep] = useState<0 | 1 | 2>(0);
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showDobPicker, setShowDobPicker] = useState(false);
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
+  const [withTrainer, setWithTrainer] = useState(false);
+  const [amountPaid, setAmountPaid] = useState('0');
+  const [saving, setSaving] = useState(false);
+
+  const form = useForm<DetailsForm>({
+    resolver: zodResolver(detailsSchema),
+    defaultValues: {
+      full_name: '',
+      phone: '',
+      whatsapp: '',
+      sameAsPhone: true,
+      gender: null,
+      joining_date: todayIST(),
+      batch: null,
+      dob: null,
+      address: null,
+    },
+  });
+
+  const sameAsPhone = form.watch('sameAsPhone');
+  const phone = form.watch('phone');
+  const joiningDate = form.watch('joining_date');
+  const fullName = form.watch('full_name');
+
+  const { data: plans = [], isLoading: plansLoading } = useQuery({
+    queryKey: ['plans-active'],
+    queryFn: fetchActivePlans,
+  });
+
+  const selectedPlan: PlanRow | null = useMemo(
+    () => plans.find((p) => p.id === selectedPlanId) ?? null,
+    [plans, selectedPlanId]
+  );
+
+  const total = selectedPlan
+    ? withTrainer
+      ? selectedPlan.price_with_trainer
+      : selectedPlan.price_without_trainer
+    : 0;
+  const paid = Math.max(0, Number(amountPaid) || 0);
+  const due = Math.max(0, total - paid);
+
+  async function onGallery() {
+    const uri = await pickFromGallery();
+    if (uri) setPhotoUri(uri);
+  }
+
+  async function onCapture() {
+    const uri = await capturePhoto();
+    if (uri) setPhotoUri(uri);
+  }
+
+  async function goDetails() {
+    setStep(1);
+  }
+
+  async function goPlan() {
+    const ok = await form.trigger(['full_name', 'phone']);
+    if (!ok) return;
+    if (sameAsPhone) form.setValue('whatsapp', phone);
+    setStep(2);
+  }
+
+  async function onSave() {
+    if (!selectedPlan) {
+      showToast('Select a plan');
+      return;
+    }
+
+    const values = form.getValues();
+    setSaving(true);
+    try {
+      const memberId = await createMemberWithPlan({
+        full_name: values.full_name,
+        phone: values.phone,
+        whatsapp: values.sameAsPhone ? values.phone : values.whatsapp || values.phone,
+        gender: values.gender,
+        dob: values.dob,
+        address: values.address?.trim() || null,
+        batch: values.batch,
+        joining_date: values.joining_date,
+        photoUri,
+        plan: selectedPlan,
+        with_trainer: withTrainer,
+        amount_paid: paid,
+      });
+
+      await queryClient.invalidateQueries({ queryKey: ['members-enriched'] });
+      await queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
+      router.replace(`/member/${memberId}` as `/member/${string}`);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'Could not save member';
+      showToast(message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const inputBg = 'rounded-2xl bg-app-chip px-4 py-3.5 dark:bg-dark-elevated';
+  const labelClass = 'mb-2 text-sm text-app-muted dark:text-dark-muted';
+
+  return (
+    <SafeAreaView className="flex-1 bg-app-bg dark:bg-dark-bg">
+      <View className="flex-row items-center gap-3 px-4 pb-2 pt-1">
+        <Pressable
+          onPress={() => (step === 0 ? router.back() : setStep((step - 1) as 0 | 1 | 2))}
+          className="h-10 w-10 items-center justify-center rounded-xl bg-app-chip dark:bg-dark-elevated"
+        >
+          <Ionicons name="arrow-back" size={20} color={isDark ? '#FFF' : '#1A1A1A'} />
+        </Pressable>
+        <Text
+          className="text-xl text-app-text dark:text-white"
+          style={{ fontFamily: 'Poppins_700Bold' }}
+        >
+          Add Member
+        </Text>
+      </View>
+
+      <ScrollView
+        className="flex-1 px-4"
+        contentContainerStyle={{ paddingBottom: 28 }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <StepIndicator step={step} />
+
+        {step === 0 ? (
+          <View className="items-center pt-4">
+            <View
+              className="mb-6 h-56 w-56 items-center justify-center rounded-full"
+              style={{
+                borderWidth: 4,
+                borderColor: '#E0301E',
+                shadowColor: '#E0301E',
+                shadowOpacity: 0.55,
+                shadowRadius: 18,
+              }}
+            >
+              {photoUri ? (
+                <Image
+                  source={{ uri: photoUri }}
+                  style={{ width: 208, height: 208, borderRadius: 104 }}
+                  contentFit="cover"
+                />
+              ) : (
+                <View className="h-52 w-52 items-center justify-center rounded-full bg-app-chip dark:bg-dark-elevated">
+                  <Ionicons name="person" size={64} color="#9CA3AF" />
+                </View>
+              )}
+            </View>
+            <Text
+              className="text-xl text-app-text dark:text-white"
+              style={{ fontFamily: 'Poppins_700Bold' }}
+            >
+              Take profile photo
+            </Text>
+            <Text
+              className="mt-1 text-sm text-app-muted dark:text-dark-muted"
+              style={{ fontFamily: 'Poppins_400Regular' }}
+            >
+              Make sure the face is clearly visible
+            </Text>
+
+            <View className="mt-10 w-full flex-row items-end justify-between px-4">
+              <Pressable className="items-center" onPress={onGallery}>
+                <View className="h-14 w-14 items-center justify-center rounded-full bg-app-chip dark:bg-dark-elevated">
+                  <Ionicons name="images" size={22} color={isDark ? '#FFF' : '#1A1A1A'} />
+                </View>
+                <Text
+                  className="mt-2 text-xs text-app-text dark:text-white"
+                  style={{ fontFamily: 'Poppins_500Medium' }}
+                >
+                  Gallery
+                </Text>
+              </Pressable>
+
+              <Pressable className="items-center" onPress={onCapture}>
+                <View
+                  className="h-20 w-20 items-center justify-center rounded-full bg-primary"
+                  style={{ borderWidth: 4, borderColor: '#FFFFFF' }}
+                >
+                  <Ionicons name="camera" size={30} color="#FFFFFF" />
+                </View>
+                <Text
+                  className="mt-2 text-xs text-app-text dark:text-white"
+                  style={{ fontFamily: 'Poppins_500Medium' }}
+                >
+                  Capture
+                </Text>
+              </Pressable>
+
+              <Pressable className="items-center" onPress={goDetails}>
+                <View className="h-14 w-14 items-center justify-center rounded-full bg-app-chip dark:bg-dark-elevated">
+                  <Ionicons name="arrow-forward" size={22} color={isDark ? '#FFF' : '#1A1A1A'} />
+                </View>
+                <Text
+                  className="mt-2 text-xs text-app-text dark:text-white"
+                  style={{ fontFamily: 'Poppins_500Medium' }}
+                >
+                  Skip
+                </Text>
+              </Pressable>
+            </View>
+
+            {photoUri ? (
+              <Pressable
+                className="mt-8 w-full items-center rounded-full bg-primary py-3.5"
+                onPress={goDetails}
+              >
+                <Text className="text-base text-white" style={{ fontFamily: 'Poppins_600SemiBold' }}>
+                  Next
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+
+        {step === 1 ? (
+          <View>
+            <View className="mb-5 items-center">
+              <Pressable onPress={() => setStep(0)} className="relative">
+                {photoUri ? (
+                  <Image
+                    source={{ uri: photoUri }}
+                    style={{ width: 88, height: 88, borderRadius: 44 }}
+                    contentFit="cover"
+                  />
+                ) : (
+                  <View className="h-22 w-22 h-[88px] w-[88px] items-center justify-center rounded-full bg-app-chip dark:bg-dark-elevated">
+                    <Ionicons name="person" size={36} color="#9CA3AF" />
+                  </View>
+                )}
+                <View className="absolute bottom-0 right-0 h-7 w-7 items-center justify-center rounded-full bg-primary">
+                  <Ionicons name="pencil" size={12} color="#FFFFFF" />
+                </View>
+              </Pressable>
+            </View>
+
+            <Text className={labelClass} style={{ fontFamily: 'Poppins_500Medium' }}>
+              Full Name
+            </Text>
+            <Controller
+              control={form.control}
+              name="full_name"
+              render={({ field: { onChange, value } }) => (
+                <TextInput
+                  className={`${inputBg} mb-1 text-base text-app-text dark:text-white`}
+                  style={{ fontFamily: 'Poppins_400Regular' }}
+                  placeholder="Full name"
+                  placeholderTextColor="#9CA3AF"
+                  value={value}
+                  onChangeText={onChange}
+                />
+              )}
+            />
+            {form.formState.errors.full_name ? (
+              <Text className="mb-3 text-xs text-primary">
+                {form.formState.errors.full_name.message}
+              </Text>
+            ) : (
+              <View className="mb-3" />
+            )}
+
+            <Text className={labelClass} style={{ fontFamily: 'Poppins_500Medium' }}>
+              Phone Number
+            </Text>
+            <Controller
+              control={form.control}
+              name="phone"
+              render={({ field: { onChange, value } }) => (
+                <TextInput
+                  className={`${inputBg} mb-1 text-base text-app-text dark:text-white`}
+                  style={{ fontFamily: 'Poppins_400Regular' }}
+                  placeholder="10-digit phone"
+                  placeholderTextColor="#9CA3AF"
+                  keyboardType="number-pad"
+                  maxLength={10}
+                  value={value}
+                  onChangeText={(t) => onChange(t.replace(/\D/g, '').slice(0, 10))}
+                />
+              )}
+            />
+            {form.formState.errors.phone ? (
+              <Text className="mb-3 text-xs text-primary">{form.formState.errors.phone.message}</Text>
+            ) : (
+              <View className="mb-3" />
+            )}
+
+            <View className="mb-2 flex-row items-center justify-between">
+              <Text className="text-sm text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_500Medium' }}>
+                WhatsApp
+              </Text>
+              <Pressable
+                className="flex-row items-center gap-2"
+                onPress={() => {
+                  const next = !sameAsPhone;
+                  form.setValue('sameAsPhone', next);
+                  if (next) form.setValue('whatsapp', phone);
+                }}
+              >
+                <View
+                  className={`h-5 w-5 items-center justify-center rounded ${
+                    sameAsPhone ? 'bg-primary' : 'border border-app-muted'
+                  }`}
+                >
+                  {sameAsPhone ? <Ionicons name="checkmark" size={14} color="#FFF" /> : null}
+                </View>
+                <Text className="text-xs text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_400Regular' }}>
+                  Same as phone
+                </Text>
+              </Pressable>
+            </View>
+            <Controller
+              control={form.control}
+              name="whatsapp"
+              render={({ field: { onChange, value } }) => (
+                <TextInput
+                  className={`${inputBg} mb-4 text-base text-app-text dark:text-white`}
+                  style={{ fontFamily: 'Poppins_400Regular', opacity: sameAsPhone ? 0.55 : 1 }}
+                  placeholder="WhatsApp number"
+                  placeholderTextColor="#9CA3AF"
+                  keyboardType="number-pad"
+                  maxLength={10}
+                  editable={!sameAsPhone}
+                  value={sameAsPhone ? phone : value}
+                  onChangeText={(t) => onChange(t.replace(/\D/g, '').slice(0, 10))}
+                />
+              )}
+            />
+
+            <Text className={labelClass} style={{ fontFamily: 'Poppins_500Medium' }}>
+              Gender
+            </Text>
+            <View className="mb-4 flex-row gap-2">
+              {(['Male', 'Female', 'Other'] as const).map((g) => {
+                const selected = form.watch('gender') === g;
+                return (
+                  <Pressable
+                    key={g}
+                    onPress={() => form.setValue('gender', g)}
+                    className={`flex-1 items-center rounded-full py-3 ${
+                      selected ? 'bg-primary' : 'bg-app-chip dark:bg-dark-elevated'
+                    }`}
+                  >
+                    <Text
+                      className={selected ? 'text-white' : 'text-app-text dark:text-white'}
+                      style={{ fontFamily: 'Poppins_500Medium' }}
+                    >
+                      {g}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Text className={labelClass} style={{ fontFamily: 'Poppins_500Medium' }}>
+              Joining date
+            </Text>
+            <Pressable
+              className={`${inputBg} mb-4 flex-row items-center justify-between`}
+              onPress={() => setShowDatePicker(true)}
+            >
+              <Text className="text-base text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
+                {formatDayMonth(joiningDate)}
+              </Text>
+              <Ionicons name="calendar" size={18} color="#9CA3AF" />
+            </Pressable>
+            {showDatePicker ? (
+              <DateTimePicker
+                value={new Date(`${joiningDate}T00:00:00`)}
+                mode="date"
+                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                onChange={(_, date) => {
+                  setShowDatePicker(Platform.OS === 'ios');
+                  if (date) {
+                    form.setValue('joining_date', date.toISOString().slice(0, 10));
+                  }
+                }}
+              />
+            ) : null}
+
+            <Text className={labelClass} style={{ fontFamily: 'Poppins_500Medium' }}>
+              Batch
+            </Text>
+            <View className="mb-4 flex-row gap-2">
+              {(['Morning', 'Evening'] as const).map((b) => {
+                const selected = form.watch('batch') === b;
+                return (
+                  <Pressable
+                    key={b}
+                    onPress={() => form.setValue('batch', b)}
+                    className={`flex-1 items-center rounded-2xl py-4 ${
+                      selected ? 'bg-primary' : 'bg-app-chip dark:bg-dark-elevated'
+                    }`}
+                  >
+                    <Text
+                      className={selected ? 'text-white' : 'text-app-text dark:text-white'}
+                      style={{ fontFamily: 'Poppins_600SemiBold' }}
+                    >
+                      {b}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Pressable
+              className="mb-4 flex-row items-center justify-between rounded-2xl bg-app-chip px-4 py-4 dark:bg-dark-elevated"
+              onPress={() => setMoreOpen((v) => !v)}
+            >
+              <Text className="text-sm text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
+                More details (Date of birth, Age, Address)
+              </Text>
+              <Ionicons
+                name={moreOpen ? 'chevron-up' : 'chevron-down'}
+                size={18}
+                color="#9CA3AF"
+              />
+            </Pressable>
+
+            {moreOpen ? (
+              <View className="mb-2">
+                <Text className={labelClass} style={{ fontFamily: 'Poppins_500Medium' }}>
+                  Date of birth
+                </Text>
+                <Pressable
+                  className={`${inputBg} mb-3 flex-row items-center justify-between`}
+                  onPress={() => setShowDobPicker(true)}
+                >
+                  <Text className="text-base text-app-text dark:text-white" style={{ fontFamily: 'Poppins_400Regular' }}>
+                    {form.watch('dob') ? formatDayMonth(form.watch('dob')!) : 'Select DOB'}
+                  </Text>
+                  <Ionicons name="calendar" size={18} color="#9CA3AF" />
+                </Pressable>
+                {showDobPicker ? (
+                  <DateTimePicker
+                    value={
+                      form.watch('dob')
+                        ? new Date(`${form.watch('dob')}T00:00:00`)
+                        : new Date('2000-01-01T00:00:00')
+                    }
+                    mode="date"
+                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                    onChange={(_, date) => {
+                      setShowDobPicker(Platform.OS === 'ios');
+                      if (date) form.setValue('dob', date.toISOString().slice(0, 10));
+                    }}
+                  />
+                ) : null}
+
+                <Text className={labelClass} style={{ fontFamily: 'Poppins_500Medium' }}>
+                  Address
+                </Text>
+                <Controller
+                  control={form.control}
+                  name="address"
+                  render={({ field: { onChange, value } }) => (
+                    <TextInput
+                      className={`${inputBg} mb-3 text-base text-app-text dark:text-white`}
+                      style={{ fontFamily: 'Poppins_400Regular' }}
+                      placeholder="Address"
+                      placeholderTextColor="#9CA3AF"
+                      value={value ?? ''}
+                      onChangeText={onChange}
+                      multiline
+                    />
+                  )}
+                />
+              </View>
+            ) : null}
+
+            <Pressable className="mt-2 items-center rounded-full bg-primary py-3.5" onPress={goPlan}>
+              <Text className="text-base text-white" style={{ fontFamily: 'Poppins_600SemiBold' }}>
+                Next
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {step === 2 ? (
+          <View>
+            <View className="mb-5 flex-row items-center rounded-2xl bg-white p-3 dark:bg-dark-card">
+              {photoUri ? (
+                <Image
+                  source={{ uri: photoUri }}
+                  style={{ width: 52, height: 52, borderRadius: 26 }}
+                  contentFit="cover"
+                />
+              ) : (
+                <View className="h-[52px] w-[52px] items-center justify-center rounded-full bg-app-chip dark:bg-dark-elevated">
+                  <Ionicons name="person" size={22} color="#9CA3AF" />
+                </View>
+              )}
+              <View className="ml-3 flex-1">
+                <Text
+                  className="text-base text-app-text dark:text-white"
+                  style={{ fontFamily: 'Poppins_600SemiBold' }}
+                >
+                  {fullName || 'New member'}
+                </Text>
+                <View className="mt-1 self-start rounded-full bg-amber-500/20 px-2.5 py-1">
+                  <Text className="text-[11px] text-amber-500" style={{ fontFamily: 'Poppins_500Medium' }}>
+                    Member • New
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            <Text
+              className="mb-3 text-lg text-app-text dark:text-white"
+              style={{ fontFamily: 'Poppins_700Bold' }}
+            >
+              Select Plan
+            </Text>
+
+            {plansLoading ? (
+              <ActivityIndicator color="#E0301E" />
+            ) : plans.length === 0 ? (
+              <Text className="mb-4 text-sm text-primary" style={{ fontFamily: 'Poppins_400Regular' }}>
+                No plans found. Run migration 010 to seed default plans.
+              </Text>
+            ) : (
+              plans.map((plan) => {
+                const selected = selectedPlanId === plan.id;
+                const price = withTrainer ? plan.price_with_trainer : plan.price_without_trainer;
+                return (
+                  <Pressable
+                    key={plan.id}
+                    onPress={() => setSelectedPlanId(plan.id)}
+                    className={`relative mb-3 rounded-2xl bg-white p-4 dark:bg-dark-card ${
+                      selected ? 'border-2 border-primary' : 'border border-transparent'
+                    }`}
+                  >
+                    {selected ? (
+                      <View className="absolute -right-2 -top-2 h-7 w-7 items-center justify-center rounded-full bg-primary">
+                        <Ionicons name="checkmark" size={16} color="#FFF" />
+                      </View>
+                    ) : null}
+                    <View className="flex-row items-center justify-between">
+                      <Text
+                        className="text-base text-app-text dark:text-white"
+                        style={{ fontFamily: 'Poppins_600SemiBold' }}
+                      >
+                        {plan.duration_months} Month{plan.duration_months > 1 ? 's' : ''}
+                      </Text>
+                      <Text
+                        className="text-base text-app-text dark:text-white"
+                        style={{ fontFamily: 'Poppins_700Bold' }}
+                      >
+                        {formatINR(price)}
+                      </Text>
+                    </View>
+                    {plan.duration_months === 1 || plan.duration_months === 3 ? (
+                      <Text className="mt-1 text-xs text-primary" style={{ fontFamily: 'Poppins_400Regular' }}>
+                        Popular • Best value
+                      </Text>
+                    ) : null}
+                  </Pressable>
+                );
+              })
+            )}
+
+            <View className="mb-4 flex-row items-center justify-between rounded-2xl bg-white px-4 py-3 dark:bg-dark-card">
+              <View className="flex-row items-center gap-2">
+                <Ionicons name="barbell" size={18} color="#E0301E" />
+                <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
+                  With Trainer
+                </Text>
+              </View>
+              <View className="flex-row items-center gap-3">
+                {selectedPlan ? (
+                  <Text className="text-sm text-app-muted dark:text-dark-muted">
+                    +{formatINR(selectedPlan.price_with_trainer - selectedPlan.price_without_trainer)}
+                  </Text>
+                ) : null}
+                <Switch
+                  value={withTrainer}
+                  onValueChange={setWithTrainer}
+                  trackColor={{ false: '#3A3A3A', true: '#E0301E' }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+            </View>
+
+            <View className="mb-4 rounded-2xl bg-white p-4 dark:bg-dark-card">
+              <Text className="mb-3 text-xs uppercase text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_500Medium' }}>
+                Summary
+              </Text>
+              <View className="mb-2 flex-row justify-between">
+                <Text className="text-app-muted dark:text-dark-muted">Plan</Text>
+                <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
+                  {selectedPlan ? `${selectedPlan.duration_months} Months` : '—'}
+                </Text>
+              </View>
+              <View className="mb-2 flex-row justify-between">
+                <Text className="text-app-muted dark:text-dark-muted">Trainer</Text>
+                <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
+                  {withTrainer ? 'Yes' : 'No'}
+                </Text>
+              </View>
+              <View className="flex-row justify-between">
+                <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_700Bold' }}>
+                  Total
+                </Text>
+                <Text className="text-primary" style={{ fontFamily: 'Poppins_700Bold' }}>
+                  {formatINR(total)}
+                </Text>
+              </View>
+            </View>
+
+            <Text className={labelClass} style={{ fontFamily: 'Poppins_500Medium' }}>
+              Amount paid
+            </Text>
+            <TextInput
+              className={`${inputBg} mb-2 text-base text-app-text dark:text-white`}
+              style={{ fontFamily: 'Poppins_500Medium' }}
+              keyboardType="numeric"
+              value={amountPaid}
+              onChangeText={setAmountPaid}
+              placeholder="0"
+              placeholderTextColor="#9CA3AF"
+            />
+            <Text className="mb-5 text-sm text-primary" style={{ fontFamily: 'Poppins_500Medium' }}>
+              Balance due {formatINR(due)}
+            </Text>
+
+            <Pressable
+              className="items-center rounded-full bg-primary py-3.5"
+              onPress={onSave}
+              disabled={saving}
+            >
+              {saving ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text className="text-base text-white" style={{ fontFamily: 'Poppins_600SemiBold' }}>
+                  Save Member
+                </Text>
+              )}
+            </Pressable>
+          </View>
+        ) : null}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

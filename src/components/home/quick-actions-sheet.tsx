@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Modal, Pressable, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, Text, View } from 'react-native';
 
+import { DraggableBottomSheet } from '@/components/ui/draggable-bottom-sheet';
+import { useAppTheme } from '@/lib/theme-context';
 import { useUiStore } from '@/store/ui-store';
 
 const ACTIONS = [
@@ -27,8 +28,8 @@ const ACTIONS = [
 ] as const;
 
 export function QuickActionsSheet() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { colors } = useAppTheme();
   const open = useUiStore((s) => s.quickActionsOpen);
   const close = useUiStore((s) => s.closeQuickActions);
   const showToast = useUiStore((s) => s.showToast);
@@ -44,51 +45,65 @@ export function QuickActionsSheet() {
   }
 
   return (
-    <Modal visible={open} animationType="slide" transparent onRequestClose={close}>
-      <Pressable className="flex-1 justify-end bg-black/55" onPress={close}>
-        <Pressable
-          className="rounded-t-3xl bg-white px-5 pt-3 dark:bg-dark-card"
-          style={{ paddingBottom: Math.max(insets.bottom, 20) }}
-          onPress={(e) => e.stopPropagation()}
-        >
-          <View className="mb-3 items-center">
-            <View className="h-1.5 w-12 rounded-full bg-app-border dark:bg-dark-border" />
-          </View>
-          <Text
-            className="mb-5 text-center text-xl text-app-text dark:text-white"
-            style={{ fontFamily: 'Poppins_700Bold' }}
-          >
-            Quick Actions
-          </Text>
+    <DraggableBottomSheet visible={open} onClose={close}>
+      <Text
+        style={{
+          fontFamily: 'Poppins_700Bold',
+          fontSize: 20,
+          color: colors.text,
+          textAlign: 'center',
+          marginBottom: 20,
+        }}
+      >
+        Quick Actions
+      </Text>
 
-          {ACTIONS.map((action) => (
-            <Pressable
-              key={action.key}
-              onPress={() => onAction(action.key)}
-              className="mb-3 flex-row items-center rounded-2xl bg-app-bg px-3 py-3.5 dark:bg-dark-elevated"
+      {ACTIONS.map((action) => (
+        <Pressable
+          key={action.key}
+          onPress={() => onAction(action.key)}
+          style={{
+            marginBottom: 12,
+            flexDirection: 'row',
+            alignItems: 'center',
+            borderRadius: 16,
+            paddingHorizontal: 12,
+            paddingVertical: 14,
+            backgroundColor: colors.elevated,
+          }}
+        >
+          <View
+            style={{
+              height: 48,
+              width: 48,
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: 24,
+              backgroundColor: '#E0301E',
+            }}
+          >
+            <Ionicons name={action.icon} size={22} color="#FFFFFF" />
+          </View>
+          <View style={{ marginLeft: 12, flex: 1 }}>
+            <Text
+              style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 16, color: colors.text }}
             >
-              <View className="h-12 w-12 items-center justify-center rounded-full bg-primary">
-                <Ionicons name={action.icon} size={22} color="#FFFFFF" />
-              </View>
-              <View className="ml-3 flex-1">
-                <Text
-                  className="text-base text-app-text dark:text-white"
-                  style={{ fontFamily: 'Poppins_600SemiBold' }}
-                >
-                  {action.title}
-                </Text>
-                <Text
-                  className="mt-0.5 text-sm text-app-muted dark:text-dark-muted"
-                  style={{ fontFamily: 'Poppins_400Regular' }}
-                >
-                  {action.subtitle}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
-            </Pressable>
-          ))}
+              {action.title}
+            </Text>
+            <Text
+              style={{
+                fontFamily: 'Poppins_400Regular',
+                fontSize: 13,
+                color: colors.muted,
+                marginTop: 2,
+              }}
+            >
+              {action.subtitle}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
         </Pressable>
-      </Pressable>
-    </Modal>
+      ))}
+    </DraggableBottomSheet>
   );
 }

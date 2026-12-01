@@ -1,5 +1,9 @@
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Dimensions, Pressable, ScrollView, Text, View } from 'react-native';
+
+import { DraggableBottomSheet } from '@/components/ui/draggable-bottom-sheet';
+import { useAppTheme } from '@/lib/theme-context';
+
+const FILTER_SCROLL_MAX = Dimensions.get('window').height * 0.55;
 
 export type MemberFilters = {
   status: 'all' | 'active' | 'expired' | 'expiring';
@@ -27,19 +31,29 @@ function Chip({
   label,
   selected,
   onPress,
+  colors,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
+  colors: ReturnType<typeof useAppTheme>['colors'];
 }) {
   return (
     <Pressable
       onPress={onPress}
-      className={`rounded-full px-4 py-2 ${selected ? 'bg-primary' : 'bg-app-chip dark:bg-dark-chip'}`}
+      style={{
+        borderRadius: 999,
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+        backgroundColor: selected ? '#E0301E' : colors.elevated,
+      }}
     >
       <Text
-        className={`text-sm ${selected ? 'text-white' : 'text-app-text dark:text-white'}`}
-        style={{ fontFamily: 'Poppins_500Medium' }}
+        style={{
+          fontFamily: 'Poppins_500Medium',
+          fontSize: 14,
+          color: selected ? '#FFFFFF' : colors.text,
+        }}
       >
         {label}
       </Text>
@@ -51,23 +65,39 @@ function RadioRow({
   label,
   selected,
   onPress,
+  colors,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
+  colors: ReturnType<typeof useAppTheme>['colors'];
 }) {
   return (
-    <Pressable className="mb-3 flex-row items-center gap-3" onPress={onPress}>
+    <Pressable
+      onPress={onPress}
+      style={{ marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}
+    >
       <View
-        className={`h-5 w-5 items-center justify-center rounded-full border-2 ${
-          selected ? 'border-primary' : 'border-app-muted dark:border-dark-muted'
-        }`}
+        style={{
+          height: 20,
+          width: 20,
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderRadius: 10,
+          borderWidth: 2,
+          borderColor: selected ? '#E0301E' : colors.muted,
+        }}
       >
-        {selected ? <View className="h-2.5 w-2.5 rounded-full bg-primary" /> : null}
+        {selected ? (
+          <View style={{ height: 10, width: 10, borderRadius: 5, backgroundColor: '#E0301E' }} />
+        ) : null}
       </View>
       <Text
-        className="text-base text-app-text dark:text-white"
-        style={{ fontFamily: selected ? 'Poppins_600SemiBold' : 'Poppins_400Regular' }}
+        style={{
+          fontFamily: selected ? 'Poppins_600SemiBold' : 'Poppins_400Regular',
+          fontSize: 16,
+          color: colors.text,
+        }}
       >
         {label}
       </Text>
@@ -76,141 +106,192 @@ function RadioRow({
 }
 
 export function FilterSortSheet({ visible, value, onChange, onApply, onClose }: Props) {
-  const insets = useSafeAreaInsets();
+  const { colors } = useAppTheme();
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <Pressable className="flex-1 justify-end bg-black/50" onPress={onClose}>
-        <Pressable
-          className="max-h-[85%] rounded-t-3xl bg-white dark:bg-dark-card px-5 pt-3"
-          style={{ paddingBottom: Math.max(insets.bottom, 16) }}
-          onPress={(e) => e.stopPropagation()}
-        >
-          <View className="mb-4 items-center">
-            <View className="h-1.5 w-12 rounded-full bg-app-border dark:bg-dark-border" />
-          </View>
-
-          <View className="mb-5 flex-row items-center justify-between">
-            <Text
-              className="text-xl text-app-text dark:text-white"
-              style={{ fontFamily: 'Poppins_700Bold' }}
-            >
-              Filter & Sort
-            </Text>
-            <Pressable onPress={() => onChange({ ...DEFAULT_FILTERS })}>
-              <Text className="text-base text-primary" style={{ fontFamily: 'Poppins_600SemiBold' }}>
-                Reset
-              </Text>
-            </Pressable>
-          </View>
-
-          <ScrollView showsVerticalScrollIndicator={false}>
-            <Text
-              className="mb-3 text-center text-sm text-app-text dark:text-white"
-              style={{ fontFamily: 'Poppins_600SemiBold' }}
-            >
-              Status
-            </Text>
-            <View className="mb-5 flex-row flex-wrap justify-center gap-2">
-              {(
-                [
-                  ['all', 'All'],
-                  ['active', 'Active'],
-                  ['expired', 'Expired'],
-                  ['expiring', 'Expiring'],
-                ] as const
-              ).map(([key, label]) => (
-                <Chip
-                  key={key}
-                  label={label}
-                  selected={value.status === key}
-                  onPress={() => onChange({ ...value, status: key })}
-                />
-              ))}
-            </View>
-
-            <Text
-              className="mb-3 text-center text-sm text-app-text dark:text-white"
-              style={{ fontFamily: 'Poppins_600SemiBold' }}
-            >
-              Plan
-            </Text>
-            <View className="mb-5 flex-row flex-wrap justify-center gap-2">
-              {[1, 3, 6, 12].map((months) => (
-                <Chip
-                  key={months}
-                  label={`${months} Month${months > 1 ? 's' : ''}`}
-                  selected={value.planMonths === months}
-                  onPress={() =>
-                    onChange({
-                      ...value,
-                      planMonths: value.planMonths === months ? null : months,
-                    })
-                  }
-                />
-              ))}
-            </View>
-
-            <Text
-              className="mb-3 text-center text-sm text-app-text dark:text-white"
-              style={{ fontFamily: 'Poppins_600SemiBold' }}
-            >
-              Batch
-            </Text>
-            <View className="mb-5 flex-row flex-wrap justify-center gap-2">
-              {(
-                [
-                  ['Morning', 'Morning'],
-                  ['Evening', 'Evening'],
-                ] as const
-              ).map(([key, label]) => (
-                <Chip
-                  key={key}
-                  label={label}
-                  selected={value.batch === key}
-                  onPress={() =>
-                    onChange({
-                      ...value,
-                      batch: value.batch === key ? 'all' : key,
-                    })
-                  }
-                />
-              ))}
-            </View>
-
-            <Text
-              className="mb-3 text-sm text-app-text dark:text-white"
-              style={{ fontFamily: 'Poppins_600SemiBold' }}
-            >
-              Sort by
-            </Text>
-            <RadioRow
-              label="Name A-Z"
-              selected={value.sortBy === 'name'}
-              onPress={() => onChange({ ...value, sortBy: 'name' })}
-            />
-            <RadioRow
-              label="Expiry date"
-              selected={value.sortBy === 'expiry'}
-              onPress={() => onChange({ ...value, sortBy: 'expiry' })}
-            />
-            <RadioRow
-              label="Joining date"
-              selected={value.sortBy === 'joining'}
-              onPress={() => onChange({ ...value, sortBy: 'joining' })}
-            />
-          </ScrollView>
-
-          <Pressable
-            className="mt-4 items-center rounded-full bg-primary py-3.5"
-            onPress={onApply}
-          >
-            <Text className="text-base text-white" style={{ fontFamily: 'Poppins_600SemiBold' }}>
-              Apply Filters
-            </Text>
-          </Pressable>
+    <DraggableBottomSheet visible={visible} onClose={onClose}>
+      <View
+        style={{
+          marginBottom: 16,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
+      >
+        <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 20, color: colors.text }}>
+          Filter & Sort
+        </Text>
+        <Pressable onPress={() => onChange({ ...DEFAULT_FILTERS })}>
+          <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 16, color: '#E0301E' }}>
+            Reset
+          </Text>
         </Pressable>
+      </View>
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        style={{ maxHeight: FILTER_SCROLL_MAX }}
+        bounces={false}
+      >
+        <Text
+          style={{
+            fontFamily: 'Poppins_600SemiBold',
+            fontSize: 14,
+            color: colors.text,
+            textAlign: 'center',
+            marginBottom: 12,
+          }}
+        >
+          Status
+        </Text>
+        <View
+          style={{
+            marginBottom: 20,
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            gap: 8,
+          }}
+        >
+          {(
+            [
+              ['all', 'All'],
+              ['active', 'Active'],
+              ['expired', 'Expired'],
+              ['expiring', 'Expiring'],
+            ] as const
+          ).map(([key, label]) => (
+            <Chip
+              key={key}
+              label={label}
+              selected={value.status === key}
+              onPress={() => onChange({ ...value, status: key })}
+              colors={colors}
+            />
+          ))}
+        </View>
+
+        <Text
+          style={{
+            fontFamily: 'Poppins_600SemiBold',
+            fontSize: 14,
+            color: colors.text,
+            textAlign: 'center',
+            marginBottom: 12,
+          }}
+        >
+          Plan
+        </Text>
+        <View
+          style={{
+            marginBottom: 20,
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            gap: 8,
+          }}
+        >
+          {[1, 3, 6, 12].map((months) => (
+            <Chip
+              key={months}
+              label={`${months} Month${months > 1 ? 's' : ''}`}
+              selected={value.planMonths === months}
+              onPress={() =>
+                onChange({
+                  ...value,
+                  planMonths: value.planMonths === months ? null : months,
+                })
+              }
+              colors={colors}
+            />
+          ))}
+        </View>
+
+        <Text
+          style={{
+            fontFamily: 'Poppins_600SemiBold',
+            fontSize: 14,
+            color: colors.text,
+            textAlign: 'center',
+            marginBottom: 12,
+          }}
+        >
+          Batch
+        </Text>
+        <View
+          style={{
+            marginBottom: 20,
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            gap: 8,
+          }}
+        >
+          {(
+            [
+              ['Morning', 'Morning'],
+              ['Evening', 'Evening'],
+            ] as const
+          ).map(([key, label]) => (
+            <Chip
+              key={key}
+              label={label}
+              selected={value.batch === key}
+              onPress={() =>
+                onChange({
+                  ...value,
+                  batch: value.batch === key ? 'all' : key,
+                })
+              }
+              colors={colors}
+            />
+          ))}
+        </View>
+
+        <Text
+          style={{
+            fontFamily: 'Poppins_600SemiBold',
+            fontSize: 14,
+            color: colors.text,
+            marginBottom: 12,
+          }}
+        >
+          Sort by
+        </Text>
+        <RadioRow
+          label="Name A-Z"
+          selected={value.sortBy === 'name'}
+          onPress={() => onChange({ ...value, sortBy: 'name' })}
+          colors={colors}
+        />
+        <RadioRow
+          label="Expiry date"
+          selected={value.sortBy === 'expiry'}
+          onPress={() => onChange({ ...value, sortBy: 'expiry' })}
+          colors={colors}
+        />
+        <RadioRow
+          label="Joining date"
+          selected={value.sortBy === 'joining'}
+          onPress={() => onChange({ ...value, sortBy: 'joining' })}
+          colors={colors}
+        />
+      </ScrollView>
+
+      <Pressable
+        onPress={onApply}
+        style={{
+          marginTop: 16,
+          alignItems: 'center',
+          borderRadius: 999,
+          backgroundColor: '#E0301E',
+          paddingVertical: 14,
+        }}
+      >
+        <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 16, color: '#FFFFFF' }}>
+          Apply Filters
+        </Text>
       </Pressable>
-    </Modal>
+    </DraggableBottomSheet>
   );
 }

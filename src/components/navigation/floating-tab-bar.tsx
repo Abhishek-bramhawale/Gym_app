@@ -43,7 +43,8 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
   const { colors } = useAppTheme();
   const inactive = colors.muted;
   const quickOpen = useUiStore((s) => s.quickActionsOpen);
-  const toggleQuick = useUiStore((s) => s.toggleQuickActions);
+  const openQuick = useUiStore((s) => s.openQuickActions);
+  const closeQuick = useUiStore((s) => s.closeQuickActions);
 
   const left = TABS.slice(0, 2);
   const right = TABS.slice(2);
@@ -110,7 +111,10 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
             shadowRadius: 8,
             shadowOffset: { width: 0, height: 4 },
           }}
-          onPress={toggleQuick}
+          onPress={() => {
+            if (quickOpen) closeQuick();
+            else openQuick();
+          }}
         >
           <Ionicons name={quickOpen ? 'close' : 'add'} size={32} color="#FFFFFF" />
         </Pressable>

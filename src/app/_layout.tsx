@@ -48,7 +48,7 @@ function RootNavigator() {
   const [splashDone, setSplashDone] = useState(false);
   const segments = useSegments();
   const router = useRouter();
-  const { isDark } = useAppTheme();
+  const { isDark, colors } = useAppTheme();
 
   const [fontsLoaded] = useFonts({
     Poppins_400Regular,
@@ -104,7 +104,7 @@ function RootNavigator() {
           <Stack
             screenOptions={{
               headerShown: false,
-              contentStyle: { backgroundColor: isDark ? '#000000' : '#F7F7F8' },
+              contentStyle: { backgroundColor: colors.bg },
             }}
           >
             <Stack.Screen name="(auth)" />
@@ -115,6 +115,12 @@ function RootNavigator() {
             <Stack.Screen name="add-payment" />
             <Stack.Screen name="member/[id]" />
             <Stack.Screen name="receipt/[id]" />
+            <Stack.Screen name="appearance" />
+            <Stack.Screen name="notification-settings" />
+            <Stack.Screen name="backup-export" />
+            <Stack.Screen name="whatsapp-templates" />
+            <Stack.Screen name="plans-pricing" />
+            <Stack.Screen name="edit-gym-profile" />
           </Stack>
           <AppToast />
         </>

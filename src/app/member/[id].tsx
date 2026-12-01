@@ -168,7 +168,7 @@ export default function MemberProfileScreen() {
     if (!data) return '#9CA3AF';
     if (data.status === 'active') return '#22C55E';
     if (data.status === 'expiring') return '#F59E0B';
-    if (data.status === 'expired') return '#E0301E';
+    if (data.status === 'expired') return colors.primary;
     return '#9CA3AF';
   }
 
@@ -247,14 +247,14 @@ export default function MemberProfileScreen() {
 
       {isLoading ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color="#E0301E" />
+          <ActivityIndicator color={colors.primary} />
         </View>
       ) : error || !data ? (
         <Pressable
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}
           onPress={() => refetch()}
         >
-          <Text style={{ fontFamily: 'Poppins_500Medium', color: '#E0301E' }}>
+          <Text style={{ fontFamily: 'Poppins_500Medium', color: colors.primary }}>
             Couldn’t load member. Tap to retry.
           </Text>
         </Pressable>
@@ -265,8 +265,8 @@ export default function MemberProfileScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={() => void refreshAll(true)}
-              tintColor="#E0301E"
-              colors={['#E0301E']}
+              tintColor={colors.primary}
+              colors={[colors.primary]}
             />
           }
         >
@@ -276,7 +276,7 @@ export default function MemberProfileScreen() {
               onPress={() => setPhotoViewerOpen(true)}
               style={{
                 marginBottom: 12,
-                shadowColor: '#E0301E',
+                shadowColor: colors.primary,
                 shadowOpacity: 0.5,
                 shadowRadius: 18,
                 shadowOffset: { width: 0, height: 0 },
@@ -291,7 +291,7 @@ export default function MemberProfileScreen() {
                     height: 120,
                     borderRadius: 60,
                     borderWidth: 3,
-                    borderColor: '#E0301E',
+                    borderColor: colors.primary,
                   }}
                   contentFit="cover"
                 />
@@ -305,7 +305,7 @@ export default function MemberProfileScreen() {
                     borderRadius: 60,
                     backgroundColor: colors.elevated,
                     borderWidth: 3,
-                    borderColor: '#E0301E',
+                    borderColor: colors.primary,
                   }}
                 >
                   <Ionicons name="person" size={48} color={colors.muted} />
@@ -321,7 +321,7 @@ export default function MemberProfileScreen() {
                   alignItems: 'center',
                   justifyContent: 'center',
                   borderRadius: 16,
-                  backgroundColor: '#E0301E',
+                  backgroundColor: colors.primary,
                 }}
                 onPress={(e) => {
                   e.stopPropagation?.();
@@ -404,7 +404,7 @@ export default function MemberProfileScreen() {
                   key: 'renew',
                   label: 'Renew',
                   icon: 'refresh' as const,
-                  bg: '#E0301E',
+                  bg: colors.primary,
                   color: '#FFFFFF',
                   onPress: () =>
                     router.push(
@@ -469,7 +469,7 @@ export default function MemberProfileScreen() {
                     borderRadius: 999,
                     paddingHorizontal: 16,
                     paddingVertical: 8,
-                    backgroundColor: active ? '#E0301E' : colors.elevated,
+                    backgroundColor: active ? colors.primary : colors.elevated,
                   }}
                 >
                   <Text
@@ -602,7 +602,7 @@ export default function MemberProfileScreen() {
                     <View
                       style={{
                         borderRadius: 999,
-                        backgroundColor: '#E0301E',
+                        backgroundColor: colors.primary,
                         paddingHorizontal: 14,
                         paddingVertical: 7,
                       }}

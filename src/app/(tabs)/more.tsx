@@ -1,54 +1,200 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Text, View, Pressable } from 'react-native';
+import { Image } from 'expo-image';
+import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { SettingsRow } from '@/components/more/settings-row';
+import { loadGymProfile } from '@/lib/settings-storage';
+import { supabase } from '@/lib/supabase';
 import { useAppTheme } from '@/lib/theme-context';
+import { getPreset } from '@/lib/theme-presets';
 
 export default function MoreScreen() {
-  const { colors, isDark, toggleTheme, theme } = useAppTheme();
+  const router = useRouter();
+  const { colors, presetId, mode } = useAppTheme();
+  const [gymName, setGymName] = useState('HI-FI FITNESS');
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    void loadGymProfile().then((p) => {
+      setGymName(p.gym_name);
+      setLogoUrl(p.logo_url);
+    });
+  }, []);
+
+  function confirmLogout() {
+    Alert.alert('Log out?', 'You will need to sign in again to manage the gym.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Log out',
+        style: 'destructive',
+        onPress: () => void supabase.auth.signOut(),
+      },
+    ]);
+  }
+
+  const preset = getPreset(presetId);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <View className="px-4 pt-2">
-        <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 28, color: colors.text }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120 }}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text
+          style={{
+            fontFamily: 'Poppins_700Bold',
+            fontSize: 28,
+            color: colors.text,
+            marginTop: 8,
+            marginBottom: 16,
+          }}
+        >
           More
         </Text>
 
+        {/* Gym profile */}
         <Pressable
-          onPress={toggleTheme}
-          className="mt-5 flex-row items-center justify-between rounded-3xl px-4 py-4"
-          style={{ backgroundColor: colors.card }}
+          onPress={() => router.push('/edit-gym-profile')}
+          style={{
+            backgroundColor: colors.card,
+            borderRadius: 24,
+            padding: 16,
+            flexDirection: 'row',
+            alignItems: 'center',
+            marginBottom: 16,
+          }}
         >
-          <View className="flex-row items-center gap-3">
-            <View
-              className="h-10 w-10 items-center justify-center rounded-full"
-              style={{ backgroundColor: colors.elevated }}
+          <Image
+            source={logoUrl ? { uri: logoUrl } : require('@/assets/images/logo.png')}
+            style={{ width: 56, height: 56, borderRadius: 16 }}
+            contentFit="cover"
+          />
+          <View style={{ flex: 1, marginLeft: 12 }}>
+            <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 17, color: colors.text }}>
+              {gymName}
+            </Text>
+            <Text
+              style={{
+                fontFamily: 'Poppins_400Regular',
+                fontSize: 13,
+                color: colors.muted,
+                marginTop: 2,
+              }}
             >
-              <Ionicons
-                name={isDark ? 'moon' : 'sunny'}
-                size={18}
-                color={colors.text}
-              />
-            </View>
-            <View>
-              <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 15, color: colors.text }}>
-                Appearance
-              </Text>
-              <Text style={{ fontFamily: 'Poppins_400Regular', fontSize: 12, color: colors.muted }}>
-                {theme === 'dark' ? 'Dark mode' : 'Light mode'}
-              </Text>
-            </View>
-          </View>
-          <View
-            className="rounded-full px-3 py-1.5"
-            style={{ backgroundColor: colors.elevated }}
-          >
-            <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 12, color: colors.text }}>
-              Tap to switch
+              Owner · Edit gym profile
             </Text>
           </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
         </Pressable>
-      </View>
+
+        {/* Settings group */}
+        <Text
+          style={{
+            fontFamily: 'Poppins_600SemiBold',
+            fontSize: 13,
+            color: colors.muted,
+            marginBottom: 8,
+            marginLeft: 4,
+          }}
+        >
+          Settings
+        </Text>
+        <View
+          style={{
+            backgroundColor: colors.card,
+            borderRadius: 24,
+            overflow: 'hidden',
+            marginBottom: 16,
+          }}
+        >
+          <SettingsRow
+            icon="pricetags-outline"
+            iconColor={colors.primary}
+            iconBg={colors.primaryMuted}
+            title="Plans & Pricing"
+            subtitle="Membership plans and rates"
+            onPress={() => router.push('/plans-pricing')}
+          />
+          <SettingsRow
+            icon="logo-whatsapp"
+            iconColor="#25D366"
+            iconBg="rgba(37,211,102,0.15)"
+            title="WhatsApp Templates"
+            subtitle="Expiry, due & receipt messages"
+            onPress={() => router.push('/whatsapp-templates')}
+          />
+          <SettingsRow
+            icon="notifications-outline"
+            iconColor="#F59E0B"
+            iconBg="rgba(245,158,11,0.15)"
+            title="Notification Settings"
+            subtitle="Reminders and alerts"
+            onPress={() => router.push('/notification-settings')}
+          />
+          <SettingsRow
+            icon="cloud-download-outline"
+            iconColor="#3B82F6"
+            iconBg="rgba(59,130,246,0.15)"
+            title="Backup & Export"
+            subtitle="Download CSV of gym data"
+            onPress={() => router.push('/backup-export')}
+            last
+          />
+        </View>
+
+        {/* Appearance */}
+        <Text
+          style={{
+            fontFamily: 'Poppins_600SemiBold',
+            fontSize: 13,
+            color: colors.muted,
+            marginBottom: 8,
+            marginLeft: 4,
+          }}
+        >
+          Look & feel
+        </Text>
+        <View
+          style={{
+            backgroundColor: colors.card,
+            borderRadius: 24,
+            overflow: 'hidden',
+            marginBottom: 16,
+          }}
+        >
+          <SettingsRow
+            icon="color-palette-outline"
+            iconColor={colors.primary}
+            iconBg={colors.primaryMuted}
+            title="Appearance"
+            subtitle={`${preset.name} · ${mode === 'dark' ? 'Dark' : 'Light'}`}
+            onPress={() => router.push('/appearance')}
+            last
+          />
+        </View>
+
+        {/* Logout */}
+        <View
+          style={{
+            backgroundColor: colors.card,
+            borderRadius: 24,
+            overflow: 'hidden',
+          }}
+        >
+          <SettingsRow
+            icon="log-out-outline"
+            iconColor={colors.primary}
+            iconBg={colors.primaryMuted}
+            title="Log out"
+            onPress={confirmLogout}
+            danger
+            last
+          />
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }

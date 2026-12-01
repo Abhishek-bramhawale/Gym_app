@@ -64,7 +64,7 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
 
   function TabItem({ name, label, icon, iconOutline }: (typeof TABS)[number]) {
     const focused = state.routes[state.index]?.name === name;
-    const color = focused ? '#E0301E' : inactive;
+    const color = focused ? colors.primary : inactive;
     return (
       <Pressable className="flex-1 items-center justify-center gap-1 py-2" onPress={() => go(name)}>
         <Ionicons name={focused ? icon : iconOutline} size={22} color={color} />
@@ -101,12 +101,13 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={quickOpen ? 'Close quick actions' : 'Open quick actions'}
-          className="absolute bottom-2 h-16 w-16 items-center justify-center rounded-full bg-primary"
+          className="absolute bottom-2 h-16 w-16 items-center justify-center rounded-full"
           style={{
             left: '50%',
             marginLeft: -32,
+            backgroundColor: colors.primary,
             elevation: 8,
-            shadowColor: '#E0301E',
+            shadowColor: colors.primary,
             shadowOpacity: 0.35,
             shadowRadius: 8,
             shadowOffset: { width: 0, height: 4 },

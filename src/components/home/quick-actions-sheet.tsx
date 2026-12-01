@@ -79,7 +79,7 @@ export function QuickActionsSheet() {
               alignItems: 'center',
               justifyContent: 'center',
               borderRadius: 24,
-              backgroundColor: '#E0301E',
+              backgroundColor: colors.primary,
             }}
           >
             <Ionicons name={action.icon} size={22} color="#FFFFFF" />

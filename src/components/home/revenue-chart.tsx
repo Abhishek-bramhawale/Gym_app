@@ -25,8 +25,11 @@ export function RevenueChart({ data }: Props) {
           return (
             <View key={point.label} className="flex-1 items-center justify-end">
               <View
-                className="w-full max-w-[14px] rounded-t-md bg-primary"
-                style={{ height: Math.max(height, hasRevenue && point.amount > 0 ? 4 : height) }}
+                className="w-full max-w-[14px] rounded-t-md"
+                style={{
+                  height: Math.max(height, hasRevenue && point.amount > 0 ? 4 : height),
+                  backgroundColor: colors.primary,
+                }}
               />
             </View>
           );

@@ -222,7 +222,7 @@ export default function LoginScreen() {
                 style={{
                   fontFamily: 'Poppins_400Regular',
                   fontSize: 14,
-                  color: '#E0301E',
+                  color: colors.primary,
                   marginBottom: 12,
                 }}
               >
@@ -233,7 +233,8 @@ export default function LoginScreen() {
             )}
 
             <Pressable
-              className="items-center rounded-full bg-primary py-3.5 active:opacity-90"
+              className="items-center rounded-full py-3.5 active:opacity-90"
+              style={{ backgroundColor: colors.primary }}
               onPress={handleLogin}
               disabled={loading}
             >

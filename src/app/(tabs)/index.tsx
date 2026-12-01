@@ -105,8 +105,8 @@ export default function HomeScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => void onRefresh()}
-            tintColor="#E0301E"
-            colors={['#E0301E']}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
       >
@@ -129,11 +129,11 @@ export default function HomeScreen() {
 
         {isLoading ? (
           <View className="mt-20 items-center">
-            <ActivityIndicator color="#E0301E" />
+            <ActivityIndicator color={colors.primary} />
           </View>
         ) : error ? (
           <Pressable onPress={() => refetch()} className="mt-10 items-center">
-            <Text style={{ fontFamily: 'Poppins_500Medium', color: '#E0301E' }}>
+            <Text style={{ fontFamily: 'Poppins_500Medium', color: colors.primary }}>
               Couldn’t load dashboard. Tap to retry.
             </Text>
           </Pressable>
@@ -142,7 +142,8 @@ export default function HomeScreen() {
             {data.expireToday > 0 ? (
               <Pressable
                 onPress={() => goMembers('expiring')}
-                className="mb-3 flex-row items-center rounded-3xl bg-primary px-3 py-3"
+                className="mb-3 flex-row items-center rounded-3xl px-3 py-3"
+                style={{ backgroundColor: colors.primary }}
               >
                 <Ionicons name="warning" size={20} color="#FFFFFF" />
                 <Text
@@ -152,7 +153,10 @@ export default function HomeScreen() {
                   {data.expireToday} membership{data.expireToday === 1 ? '' : 's'} expire today
                 </Text>
                 <View className="rounded-full bg-white px-3 py-1.5">
-                  <Text className="text-sm text-primary" style={{ fontFamily: 'Poppins_600SemiBold' }}>
+                  <Text
+                    className="text-sm"
+                    style={{ fontFamily: 'Poppins_600SemiBold', color: colors.primary }}
+                  >
                     View
                   </Text>
                 </View>
@@ -189,7 +193,7 @@ export default function HomeScreen() {
                 <StatCard
                   label="Expired"
                   value={data.expired}
-                  valueColor="#E0301E"
+                  valueColor={colors.statusExpired}
                   icon="remove-circle"
                   iconBg="#7F1D1D"
                   onPress={() => goMembers('expired')}
@@ -199,7 +203,7 @@ export default function HomeScreen() {
                 <StatCard
                   label="Expiring this week"
                   value={data.expiringThisWeek}
-                  valueColor="#F59E0B"
+                  valueColor={colors.statusExpiring}
                   icon="time"
                   iconBg="#92400E"
                   onPress={() => goMembers('expiring')}
@@ -220,7 +224,7 @@ export default function HomeScreen() {
                 </Text>
                 <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 14 }}>
                   <Text style={{ color: colors.text }}>{formatINR(data.monthRevenue)} </Text>
-                  <Text style={{ color: '#E0301E' }}>revenue</Text>
+                  <Text style={{ color: colors.primary }}>revenue</Text>
                 </Text>
               </View>
 
@@ -238,7 +242,10 @@ export default function HomeScreen() {
                   className="flex-row items-center gap-1.5 rounded-full px-3 py-1.5"
                   style={{ backgroundColor: isDark ? '#2A2A2A' : '#F0F0F3' }}
                 >
-                  <View className="h-1.5 w-1.5 rounded-full bg-primary" />
+                  <View
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: colors.primary }}
+                  />
                   <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 12, color: colors.text }}>
                     Renewals {data.renewals}
                   </Text>
@@ -258,7 +265,7 @@ export default function HomeScreen() {
                 Expiring soon
               </Text>
               <Pressable onPress={() => goMembers('expiring')} hitSlop={8}>
-                <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 13, color: '#E0301E' }}>
+                <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 13, color: colors.primary }}>
                   See all
                 </Text>
               </Pressable>

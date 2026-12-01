@@ -78,7 +78,7 @@ export function UploadProgressDialog({ progress, onCancel }: Props) {
                 justifyContent: 'center',
               }}
             >
-              <Ionicons name="cloud-upload-outline" size={22} color="#E0301E" />
+              <Ionicons name="cloud-upload-outline" size={22} color={colors.primary} />
             </View>
             <View style={{ flex: 1 }}>
               <Text
@@ -107,7 +107,7 @@ export function UploadProgressDialog({ progress, onCancel }: Props) {
               style={{
                 fontFamily: 'Poppins_700Bold',
                 fontSize: 18,
-                color: '#E0301E',
+                color: colors.primary,
               }}
             >
               {pct}%
@@ -128,7 +128,7 @@ export function UploadProgressDialog({ progress, onCancel }: Props) {
                 height: '100%',
                 width: `${pct}%`,
                 borderRadius: 999,
-                backgroundColor: '#E0301E',
+                backgroundColor: colors.primary,
               }}
             />
           </View>

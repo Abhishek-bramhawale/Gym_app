@@ -9,7 +9,7 @@ import { useAppTheme } from '@/lib/theme-context';
 export default function ReceiptPlaceholderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { isDark } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
 
   return (
     <SafeAreaView className="flex-1 bg-app-bg dark:bg-dark-bg">
@@ -26,7 +26,7 @@ export default function ReceiptPlaceholderScreen() {
       </View>
 
       <View className="flex-1 items-center justify-center px-6">
-        <Ionicons name="document-text-outline" size={48} color="#E0301E" />
+        <Ionicons name="document-text-outline" size={48} color={colors.primary} />
         <Text
           className="mt-4 text-center text-base text-app-text dark:text-white"
           style={{ fontFamily: 'Poppins_600SemiBold' }}

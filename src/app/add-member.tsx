@@ -47,7 +47,7 @@ function formatINR(n: number) {
 export default function AddMemberScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { isDark } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   const showToast = useUiStore((s) => s.showToast);
 
   const [step, setStep] = useState<0 | 1 | 2>(0);
@@ -187,8 +187,8 @@ export default function AddMemberScreen() {
               className="mb-6 h-56 w-56 items-center justify-center rounded-full"
               style={{
                 borderWidth: 4,
-                borderColor: '#E0301E',
-                shadowColor: '#E0301E',
+                borderColor: colors.primary,
+                shadowColor: colors.primary,
                 shadowOpacity: 0.55,
                 shadowRadius: 18,
               }}
@@ -233,8 +233,8 @@ export default function AddMemberScreen() {
 
               <Pressable className="items-center" onPress={onCapture}>
                 <View
-                  className="h-20 w-20 items-center justify-center rounded-full bg-primary"
-                  style={{ borderWidth: 4, borderColor: '#FFFFFF' }}
+                  className="h-20 w-20 items-center justify-center rounded-full"
+                  style={{ borderWidth: 4, borderColor: '#FFFFFF', backgroundColor: colors.primary }}
                 >
                   <Ionicons name="camera" size={30} color="#FFFFFF" />
                 </View>
@@ -261,7 +261,8 @@ export default function AddMemberScreen() {
 
             {photoUri ? (
               <Pressable
-                className="mt-8 w-full items-center rounded-full bg-primary py-3.5"
+                className="mt-8 w-full items-center rounded-full py-3.5"
+                style={{ backgroundColor: colors.primary }}
                 onPress={goDetails}
               >
                 <Text className="text-base text-white" style={{ fontFamily: 'Poppins_600SemiBold' }}>
@@ -287,7 +288,10 @@ export default function AddMemberScreen() {
                     <Ionicons name="person" size={36} color="#9CA3AF" />
                   </View>
                 )}
-                <View className="absolute bottom-0 right-0 h-7 w-7 items-center justify-center rounded-full bg-primary">
+                <View
+                  className="absolute bottom-0 right-0 h-7 w-7 items-center justify-center rounded-full"
+                  style={{ backgroundColor: colors.primary }}
+                >
                   <Ionicons name="pencil" size={12} color="#FFFFFF" />
                 </View>
               </Pressable>
@@ -311,7 +315,7 @@ export default function AddMemberScreen() {
               )}
             />
             {form.formState.errors.full_name ? (
-              <Text className="mb-3 text-xs text-primary">
+              <Text className="mb-3 text-xs" style={{ color: colors.primary }}>
                 {form.formState.errors.full_name.message}
               </Text>
             ) : (
@@ -338,7 +342,9 @@ export default function AddMemberScreen() {
               )}
             />
             {form.formState.errors.phone ? (
-              <Text className="mb-3 text-xs text-primary">{form.formState.errors.phone.message}</Text>
+              <Text className="mb-3 text-xs" style={{ color: colors.primary }}>
+                {form.formState.errors.phone.message}
+              </Text>
             ) : (
               <View className="mb-3" />
             )}
@@ -357,8 +363,9 @@ export default function AddMemberScreen() {
               >
                 <View
                   className={`h-5 w-5 items-center justify-center rounded ${
-                    sameAsPhone ? 'bg-primary' : 'border border-app-muted'
+                    sameAsPhone ? '' : 'border border-app-muted'
                   }`}
+                  style={sameAsPhone ? { backgroundColor: colors.primary } : undefined}
                 >
                   {sameAsPhone ? <Ionicons name="checkmark" size={14} color="#FFF" /> : null}
                 </View>
@@ -396,8 +403,9 @@ export default function AddMemberScreen() {
                     key={g}
                     onPress={() => form.setValue('gender', g)}
                     className={`flex-1 items-center rounded-full py-3 ${
-                      selected ? 'bg-primary' : 'bg-app-chip dark:bg-dark-elevated'
+                      selected ? '' : 'bg-app-chip dark:bg-dark-elevated'
                     }`}
+                    style={selected ? { backgroundColor: colors.primary } : undefined}
                   >
                     <Text
                       className={selected ? 'text-white' : 'text-app-text dark:text-white'}
@@ -447,8 +455,9 @@ export default function AddMemberScreen() {
                     key={b}
                     onPress={() => form.setValue('batch', b)}
                     className={`flex-1 items-center rounded-2xl py-4 ${
-                      selected ? 'bg-primary' : 'bg-app-chip dark:bg-dark-elevated'
+                      selected ? '' : 'bg-app-chip dark:bg-dark-elevated'
                     }`}
+                    style={selected ? { backgroundColor: colors.primary } : undefined}
                   >
                     <Text
                       className={selected ? 'text-white' : 'text-app-text dark:text-white'}
@@ -526,7 +535,11 @@ export default function AddMemberScreen() {
               </View>
             ) : null}
 
-            <Pressable className="mt-2 items-center rounded-full bg-primary py-3.5" onPress={goPlan}>
+            <Pressable
+              className="mt-2 items-center rounded-full py-3.5"
+              style={{ backgroundColor: colors.primary }}
+              onPress={goPlan}
+            >
               <Text className="text-base text-white" style={{ fontFamily: 'Poppins_600SemiBold' }}>
                 Next
               </Text>
@@ -571,9 +584,12 @@ export default function AddMemberScreen() {
             </Text>
 
             {plansLoading ? (
-              <ActivityIndicator color="#E0301E" />
+              <ActivityIndicator color={colors.primary} />
             ) : plans.length === 0 ? (
-              <Text className="mb-4 text-sm text-primary" style={{ fontFamily: 'Poppins_400Regular' }}>
+              <Text
+                className="mb-4 text-sm"
+                style={{ fontFamily: 'Poppins_400Regular', color: colors.primary }}
+              >
                 No plans found. Run migration 010 to seed default plans.
               </Text>
             ) : (
@@ -585,11 +601,15 @@ export default function AddMemberScreen() {
                     key={plan.id}
                     onPress={() => setSelectedPlanId(plan.id)}
                     className={`relative mb-3 rounded-2xl bg-white p-4 dark:bg-dark-card ${
-                      selected ? 'border-2 border-primary' : 'border border-transparent'
+                      selected ? 'border-2' : 'border border-transparent'
                     }`}
+                    style={selected ? { borderColor: colors.primary } : undefined}
                   >
                     {selected ? (
-                      <View className="absolute -right-2 -top-2 h-7 w-7 items-center justify-center rounded-full bg-primary">
+                      <View
+                        className="absolute -right-2 -top-2 h-7 w-7 items-center justify-center rounded-full"
+                        style={{ backgroundColor: colors.primary }}
+                      >
                         <Ionicons name="checkmark" size={16} color="#FFF" />
                       </View>
                     ) : null}
@@ -608,7 +628,10 @@ export default function AddMemberScreen() {
                       </Text>
                     </View>
                     {plan.duration_months === 1 || plan.duration_months === 3 ? (
-                      <Text className="mt-1 text-xs text-primary" style={{ fontFamily: 'Poppins_400Regular' }}>
+                      <Text
+                        className="mt-1 text-xs"
+                        style={{ fontFamily: 'Poppins_400Regular', color: colors.primary }}
+                      >
                         Popular • Best value
                       </Text>
                     ) : null}
@@ -619,7 +642,7 @@ export default function AddMemberScreen() {
 
             <View className="mb-4 flex-row items-center justify-between rounded-2xl bg-white px-4 py-3 dark:bg-dark-card">
               <View className="flex-row items-center gap-2">
-                <Ionicons name="barbell" size={18} color="#E0301E" />
+                <Ionicons name="barbell" size={18} color={colors.primary} />
                 <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
                   With Trainer
                 </Text>
@@ -633,7 +656,7 @@ export default function AddMemberScreen() {
                 <Switch
                   value={withTrainer}
                   onValueChange={setWithTrainer}
-                  trackColor={{ false: '#3A3A3A', true: '#E0301E' }}
+                  trackColor={{ false: '#3A3A3A', true: colors.primary }}
                   thumbColor="#FFFFFF"
                 />
               </View>
@@ -659,7 +682,7 @@ export default function AddMemberScreen() {
                 <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_700Bold' }}>
                   Total
                 </Text>
-                <Text className="text-primary" style={{ fontFamily: 'Poppins_700Bold' }}>
+                <Text style={{ fontFamily: 'Poppins_700Bold', color: colors.primary }}>
                   {formatINR(total)}
                 </Text>
               </View>
@@ -677,12 +700,16 @@ export default function AddMemberScreen() {
               placeholder="0"
               placeholderTextColor="#9CA3AF"
             />
-            <Text className="mb-5 text-sm text-primary" style={{ fontFamily: 'Poppins_500Medium' }}>
+            <Text
+              className="mb-5 text-sm"
+              style={{ fontFamily: 'Poppins_500Medium', color: colors.primary }}
+            >
               Balance due {formatINR(due)}
             </Text>
 
             <Pressable
-              className="items-center rounded-full bg-primary py-3.5"
+              className="items-center rounded-full py-3.5"
+              style={{ backgroundColor: colors.primary }}
               onPress={onSave}
               disabled={saving}
             >

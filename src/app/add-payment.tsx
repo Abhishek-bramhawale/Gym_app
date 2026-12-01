@@ -27,7 +27,7 @@ export default function AddPaymentScreen() {
   const { memberId } = useLocalSearchParams<{ memberId: string }>();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { isDark } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   const showToast = useUiStore((s) => s.showToast);
 
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
@@ -114,7 +114,7 @@ export default function AddPaymentScreen() {
   if (memberLoading || !member) {
     return (
       <SafeAreaView className="flex-1 items-center justify-center bg-app-bg dark:bg-dark-bg">
-        <ActivityIndicator color="#E0301E" />
+        <ActivityIndicator color={colors.primary} />
       </SafeAreaView>
     );
   }
@@ -149,7 +149,7 @@ export default function AddPaymentScreen() {
         </Text>
 
         {plansLoading ? (
-          <ActivityIndicator color="#E0301E" />
+          <ActivityIndicator color={colors.primary} />
         ) : (
           plans.map((plan) => {
             const selected = selectedPlanId === plan.id;
@@ -159,11 +159,15 @@ export default function AddPaymentScreen() {
                 key={plan.id}
                 onPress={() => setSelectedPlanId(plan.id)}
                 className={`relative mb-3 rounded-2xl bg-white p-4 dark:bg-dark-card ${
-                  selected ? 'border-2 border-primary' : 'border border-transparent'
+                  selected ? 'border-2' : 'border border-transparent'
                 }`}
+                style={selected ? { borderColor: colors.primary } : undefined}
               >
                 {selected ? (
-                  <View className="absolute -right-2 -top-2 h-7 w-7 items-center justify-center rounded-full bg-primary">
+                  <View
+                    className="absolute -right-2 -top-2 h-7 w-7 items-center justify-center rounded-full"
+                    style={{ backgroundColor: colors.primary }}
+                  >
                     <Ionicons name="checkmark" size={16} color="#FFF" />
                   </View>
                 ) : null}
@@ -182,7 +186,7 @@ export default function AddPaymentScreen() {
 
         <View className="mb-4 flex-row items-center justify-between rounded-2xl bg-white px-4 py-3 dark:bg-dark-card">
           <View className="flex-row items-center gap-2">
-            <Ionicons name="barbell" size={18} color="#E0301E" />
+            <Ionicons name="barbell" size={18} color={colors.primary} />
             <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
               With Trainer
             </Text>
@@ -190,7 +194,7 @@ export default function AddPaymentScreen() {
           <Switch
             value={withTrainer}
             onValueChange={setWithTrainer}
-            trackColor={{ false: '#3A3A3A', true: '#E0301E' }}
+            trackColor={{ false: '#3A3A3A', true: colors.primary }}
             thumbColor="#FFFFFF"
           />
         </View>
@@ -238,7 +242,10 @@ export default function AddPaymentScreen() {
           placeholder="0"
           placeholderTextColor="#9CA3AF"
         />
-        <Text className="mb-4 text-sm text-primary" style={{ fontFamily: 'Poppins_500Medium' }}>
+        <Text
+          className="mb-4 text-sm"
+          style={{ fontFamily: 'Poppins_500Medium', color: colors.primary }}
+        >
           Balance due {formatINR(due)} · Total {formatINR(total)}
         </Text>
 
@@ -252,7 +259,8 @@ export default function AddPaymentScreen() {
               <Pressable
                 key={m}
                 onPress={() => setMode(m)}
-                className={`rounded-full px-4 py-2 ${selected ? 'bg-primary' : 'bg-app-chip dark:bg-dark-elevated'}`}
+                className={`rounded-full px-4 py-2 ${selected ? '' : 'bg-app-chip dark:bg-dark-elevated'}`}
+                style={selected ? { backgroundColor: colors.primary } : undefined}
               >
                 <Text
                   className={selected ? 'text-white' : 'text-app-text dark:text-white'}
@@ -290,7 +298,8 @@ export default function AddPaymentScreen() {
         ) : null}
 
         <Pressable
-          className="items-center rounded-full bg-primary py-3.5"
+          className="items-center rounded-full py-3.5"
+          style={{ backgroundColor: colors.primary }}
           onPress={onSave}
           disabled={saving}
         >

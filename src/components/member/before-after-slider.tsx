@@ -12,6 +12,7 @@ import {
 
 import { cloudinaryLarge } from '@/lib/cloudinary';
 import { shortMonthYear } from '@/lib/format';
+import { useAppTheme } from '@/lib/theme-context';
 
 type Props = {
   beforePublicId: string;
@@ -40,6 +41,7 @@ export function BeforeAfterSlider({
   beforeTakenAt,
   afterTakenAt,
 }: Props) {
+  const { colors } = useAppTheme();
   const [width, setWidth] = useState(0);
   const [split, setSplit] = useState(0.5);
   const [aspect, setAspect] = useState(4 / 3);
@@ -162,7 +164,7 @@ export function BeforeAfterSlider({
             alignItems: 'center',
             justifyContent: 'center',
             borderRadius: 18,
-            backgroundColor: '#E0301E',
+            backgroundColor: colors.primary,
           }}
         >
           <Ionicons name="swap-horizontal" size={16} color="#FFF" />

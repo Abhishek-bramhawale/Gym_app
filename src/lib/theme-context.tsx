@@ -9,77 +9,103 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Platform, View } from 'react-native';
+import { Appearance, Platform, View } from 'react-native';
 
-import { colors, type ThemeMode } from '@/lib/theme-colors';
+import {
+  colorsFor,
+  DEFAULT_PRESET_ID,
+  getPreset,
+  type ThemeColors,
+  type ThemeMode,
+  type ThemePresetId,
+} from '@/lib/theme-presets';
 
-export type { ThemeMode };
+export type { ThemeMode, ThemeColors, ThemePresetId };
 
-// v2: NativeWind dark: classes never applied the old toggle; reset stored preference.
-const THEME_KEY = 'hifi-theme-v2';
+const THEME_KEY = 'hifi-theme-v3';
+
+type StoredTheme = {
+  presetId: ThemePresetId;
+  mode: ThemeMode;
+};
 
 type ThemeContextValue = {
+  presetId: ThemePresetId;
+  mode: ThemeMode;
+  /** Alias for mode — kept for existing screens */
   theme: ThemeMode;
   isDark: boolean;
-  colors: ReturnType<typeof colors>;
+  colors: ThemeColors;
+  setPresetId: (id: ThemePresetId) => void;
+  setMode: (mode: ThemeMode) => void;
   setTheme: (mode: ThemeMode) => void;
   toggleTheme: () => void;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-async function readStoredTheme(): Promise<ThemeMode | null> {
+function systemMode(): ThemeMode {
+  return Appearance.getColorScheme() === 'light' ? 'light' : 'dark';
+}
+
+async function readStored(): Promise<StoredTheme | null> {
   try {
-    if (Platform.OS === 'web') {
-      const value = typeof localStorage !== 'undefined' ? localStorage.getItem(THEME_KEY) : null;
-      return value === 'light' || value === 'dark' ? value : null;
-    }
-    const value = await SecureStore.getItemAsync(THEME_KEY);
-    return value === 'light' || value === 'dark' ? value : null;
+    const raw =
+      Platform.OS === 'web'
+        ? typeof localStorage !== 'undefined'
+          ? localStorage.getItem(THEME_KEY)
+          : null
+        : await SecureStore.getItemAsync(THEME_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredTheme>;
+    const presetId = getPreset(parsed.presetId).id;
+    const mode = parsed.mode === 'light' || parsed.mode === 'dark' ? parsed.mode : null;
+    if (!mode) return null;
+    return { presetId, mode };
   } catch {
     return null;
   }
 }
 
-async function writeStoredTheme(mode: ThemeMode) {
+async function writeStored(value: StoredTheme) {
   try {
+    const raw = JSON.stringify(value);
     if (Platform.OS === 'web') {
-      if (typeof localStorage !== 'undefined') localStorage.setItem(THEME_KEY, mode);
+      if (typeof localStorage !== 'undefined') localStorage.setItem(THEME_KEY, raw);
       return;
     }
-    await SecureStore.setItemAsync(THEME_KEY, mode);
+    await SecureStore.setItemAsync(THEME_KEY, raw);
   } catch {
     // ignore persistence failures
   }
 }
 
 function applyNativeWindScheme(mode: ThemeMode) {
-  // NativeWind's colorScheme.set often no-ops the observable outside test env.
-  // Still call it for web/class sync; screens also use context-driven colors.
   try {
     nwColorScheme.set(mode);
   } catch {
     // ignore
   }
-
   if (Platform.OS === 'web' && typeof document !== 'undefined') {
     document.documentElement.classList.toggle('dark', mode === 'dark');
   }
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  // App is designed dark-first; use stored override, else default dark.
-  const [theme, setThemeState] = useState<ThemeMode>('dark');
+  const [presetId, setPresetIdState] = useState<ThemePresetId>(DEFAULT_PRESET_ID);
+  const [mode, setModeState] = useState<ThemeMode>('dark');
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     let mounted = true;
     (async () => {
-      const stored = await readStoredTheme();
+      const stored = await readStored();
       if (!mounted) return;
-      const initial = stored ?? 'dark';
-      setThemeState(initial);
-      applyNativeWindScheme(initial);
+      const nextPreset = stored?.presetId ?? DEFAULT_PRESET_ID;
+      const nextMode = stored?.mode ?? systemMode();
+      setPresetIdState(nextPreset);
+      setModeState(nextMode);
+      applyNativeWindScheme(nextMode);
       setHydrated(true);
     })();
     return () => {
@@ -89,35 +115,47 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!hydrated) return;
-    applyNativeWindScheme(theme);
-  }, [theme, hydrated]);
-
-  const setTheme = useCallback((mode: ThemeMode) => {
-    setThemeState(mode);
-    void writeStoredTheme(mode);
     applyNativeWindScheme(mode);
+    void writeStored({ presetId, mode });
+  }, [presetId, mode, hydrated]);
+
+  const setPresetId = useCallback((id: ThemePresetId) => {
+    setPresetIdState(getPreset(id).id);
   }, []);
 
+  const setMode = useCallback((next: ThemeMode) => {
+    setModeState(next);
+    applyNativeWindScheme(next);
+  }, []);
+
+  const setTheme = setMode;
+
   const toggleTheme = useCallback(() => {
-    setTheme(theme === 'dark' ? 'light' : 'dark');
-  }, [setTheme, theme]);
+    setMode(mode === 'dark' ? 'light' : 'dark');
+  }, [mode, setMode]);
+
+  const colors = useMemo(() => colorsFor(presetId, mode), [presetId, mode]);
 
   const value = useMemo(
     () => ({
-      theme,
-      isDark: theme === 'dark',
-      colors: colors(theme),
+      presetId,
+      mode,
+      theme: mode,
+      isDark: mode === 'dark',
+      colors,
+      setPresetId,
+      setMode,
       setTheme,
       toggleTheme,
     }),
-    [theme, setTheme, toggleTheme]
+    [presetId, mode, colors, setPresetId, setMode, setTheme, toggleTheme]
   );
 
   return (
     <ThemeContext.Provider value={value}>
       <View
-        className={theme === 'dark' ? 'dark flex-1' : 'flex-1'}
-        style={{ flex: 1, backgroundColor: colors(theme).bg }}
+        className={mode === 'dark' ? 'dark flex-1' : 'flex-1'}
+        style={{ flex: 1, backgroundColor: colors.bg }}
       >
         {children}
       </View>
@@ -129,4 +167,9 @@ export function useAppTheme() {
   const ctx = useContext(ThemeContext);
   if (!ctx) throw new Error('useAppTheme must be used within ThemeProvider');
   return ctx;
+}
+
+/** Task alias — same as useAppTheme */
+export function useTheme() {
+  return useAppTheme();
 }

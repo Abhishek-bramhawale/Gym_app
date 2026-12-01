@@ -119,6 +119,12 @@ export default function MembersScreen() {
     [data, search, appliedFilters, quickChip]
   );
 
+  const filtersActive =
+    appliedFilters.status !== 'all' ||
+    appliedFilters.planMonths != null ||
+    appliedFilters.batch !== 'all' ||
+    appliedFilters.sortBy !== DEFAULT_FILTERS.sortBy;
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <View className="px-4 pb-2">
@@ -156,13 +162,19 @@ export default function MembersScreen() {
           </View>
           <Pressable
             className="h-12 w-12 items-center justify-center rounded-2xl"
-            style={{ backgroundColor: colors.card }}
+            style={{
+              backgroundColor: filtersActive ? colors.primaryMuted : colors.card,
+            }}
             onPress={() => {
               setDraftFilters(appliedFilters);
               setSheetOpen(true);
             }}
           >
-            <Ionicons name="options-outline" size={20} color={colors.text} />
+            <Ionicons
+              name="options-outline"
+              size={20}
+              color={filtersActive ? colors.primary : colors.text}
+            />
           </Pressable>
         </View>
 
@@ -186,7 +198,7 @@ export default function MembersScreen() {
                   setDraftFilters((prev) => ({ ...prev, status }));
                 }}
                 className="rounded-full px-4 py-2"
-                style={{ backgroundColor: selected ? '#E0301E' : colors.card }}
+                style={{ backgroundColor: selected ? colors.primary : colors.card }}
               >
                 <Text
                   style={{
@@ -205,11 +217,17 @@ export default function MembersScreen() {
 
       {isLoading ? (
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color="#E0301E" />
+          <ActivityIndicator color={colors.primary} />
         </View>
       ) : error ? (
         <Pressable className="flex-1 items-center justify-center px-6" onPress={() => refetch()}>
-          <Text style={{ fontFamily: 'Poppins_500Medium', color: '#E0301E', textAlign: 'center' }}>
+          <Text
+            style={{
+              fontFamily: 'Poppins_500Medium',
+              color: colors.primary,
+              textAlign: 'center',
+            }}
+          >
             Couldn’t load members. Tap to retry.
           </Text>
         </Pressable>
@@ -223,8 +241,8 @@ export default function MembersScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={() => void onRefresh()}
-              tintColor="#E0301E"
-              colors={['#E0301E']}
+              tintColor={colors.primary}
+              colors={[colors.primary]}
             />
           }
           ListEmptyComponent={

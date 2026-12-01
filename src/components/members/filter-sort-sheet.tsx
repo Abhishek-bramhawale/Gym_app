@@ -47,7 +47,7 @@ function Chip({
         borderRadius: 999,
         paddingHorizontal: compact ? 8 : 12,
         paddingVertical: 6,
-        backgroundColor: selected ? '#E0301E' : colors.elevated,
+        backgroundColor: selected ? colors.primary : colors.elevated,
         flex: compact ? 1 : undefined,
         alignItems: 'center',
       }}
@@ -90,11 +90,11 @@ function RadioRow({
           justifyContent: 'center',
           borderRadius: 9,
           borderWidth: 2,
-          borderColor: selected ? '#E0301E' : colors.muted,
+          borderColor: selected ? colors.primary : colors.muted,
         }}
       >
         {selected ? (
-          <View style={{ height: 8, width: 8, borderRadius: 4, backgroundColor: '#E0301E' }} />
+          <View style={{ height: 8, width: 8, borderRadius: 4, backgroundColor: colors.primary }} />
         ) : null}
       </View>
       <Text
@@ -127,7 +127,7 @@ export function FilterSortSheet({ visible, value, onChange, onApply, onClose }: 
           Filter & Sort
         </Text>
         <Pressable onPress={() => onChange({ ...DEFAULT_FILTERS })}>
-          <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 13, color: '#E0301E' }}>
+          <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 13, color: colors.primary }}>
             Reset
           </Text>
         </Pressable>
@@ -290,7 +290,7 @@ export function FilterSortSheet({ visible, value, onChange, onApply, onClose }: 
           marginTop: 14,
           alignItems: 'center',
           borderRadius: 999,
-          backgroundColor: '#E0301E',
+          backgroundColor: colors.primary,
           paddingVertical: 12,
         }}
       >

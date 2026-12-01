@@ -50,7 +50,7 @@ type Props = {
 };
 
 export function PhotosTab({ member }: Props) {
-  const { isDark } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   const insets = useSafeAreaInsets();
   const showToast = useUiStore((s) => s.showToast);
   const queryClient = useQueryClient();
@@ -307,7 +307,7 @@ export function PhotosTab({ member }: Props) {
       </View>
 
       {isLoading ? (
-        <ActivityIndicator color="#E0301E" />
+        <ActivityIndicator color={colors.primary} />
       ) : (
         <>
           {photos.length >= 2 && before && after ? (
@@ -319,7 +319,7 @@ export function PhotosTab({ member }: Props) {
                 >
                   Transformation
                 </Text>
-                <Ionicons name="sparkles" size={16} color="#E0301E" />
+                <Ionicons name="sparkles" size={16} color={colors.primary} />
               </View>
               <BeforeAfterSlider
                 beforePublicId={before.cloudinary_public_id}
@@ -382,7 +382,8 @@ export function PhotosTab({ member }: Props) {
               </Text>
             </Pressable>
             <Pressable
-              className="flex-row items-center gap-2 rounded-full bg-primary px-4 py-3"
+              className="flex-row items-center gap-2 rounded-full px-4 py-3"
+              style={{ backgroundColor: colors.primary }}
               onPress={() => void startAdd('camera')}
             >
               <Ionicons name="camera" size={16} color="#FFF" />
@@ -451,7 +452,7 @@ export function PhotosTab({ member }: Props) {
                 backgroundColor: 'rgba(255,255,255,0.12)',
               }}
             >
-              <Ionicons name="trash" size={20} color="#E0301E" />
+              <Ionicons name="trash" size={20} color={colors.primary} />
             </Pressable>
           </View>
 
@@ -578,7 +579,8 @@ export function PhotosTab({ member }: Props) {
                 </Text>
               </Pressable>
               <Pressable
-                className="flex-1 items-center rounded-full bg-primary py-3.5"
+                className="flex-1 items-center rounded-full py-3.5"
+                style={{ backgroundColor: colors.primary }}
                 onPress={() => void confirmAdd()}
                 disabled={pendingUris.length === 0}
               >

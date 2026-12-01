@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { Text, View, Pressable } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { useAppTheme } from '@/lib/theme-context';
 
@@ -47,8 +47,13 @@ export function AppHeader({ badgeCount = 0 }: Props) {
         >
           <Ionicons name="notifications-outline" size={20} color={colors.text} />
           {badgeCount > 0 ? (
-            <View className="absolute -right-0.5 -top-0.5 h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1">
-              <Text className="text-[10px] text-white" style={{ fontFamily: 'Poppins_600SemiBold' }}>
+            <View
+              className="absolute -right-0.5 -top-0.5 h-5 min-w-5 items-center justify-center rounded-full px-1"
+              style={{ backgroundColor: colors.primary }}
+            >
+              <Text
+                style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 10, color: '#FFFFFF' }}
+              >
                 {badgeCount}
               </Text>
             </View>

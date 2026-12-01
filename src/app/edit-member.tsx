@@ -289,7 +289,7 @@ export default function EditMemberScreen() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color="#E0301E" />
+          <ActivityIndicator color={colors.primary} />
         </View>
       </SafeAreaView>
     );
@@ -335,7 +335,7 @@ export default function EditMemberScreen() {
           disabled={saving}
           style={{
             borderRadius: 999,
-            backgroundColor: '#E0301E',
+            backgroundColor: colors.primary,
             paddingHorizontal: 16,
             paddingVertical: 8,
             opacity: saving ? 0.7 : 1,
@@ -370,7 +370,7 @@ export default function EditMemberScreen() {
                 justifyContent: 'center',
                 borderRadius: 112,
                 borderWidth: 4,
-                borderColor: '#E0301E',
+                borderColor: colors.primary,
               }}
             >
               {photoUri ? (
@@ -452,7 +452,7 @@ export default function EditMemberScreen() {
                     alignItems: 'center',
                     justifyContent: 'center',
                     borderRadius: 40,
-                    backgroundColor: '#E0301E',
+                    backgroundColor: colors.primary,
                     borderWidth: 4,
                     borderColor: '#FFFFFF',
                   }}
@@ -485,7 +485,7 @@ export default function EditMemberScreen() {
                     backgroundColor: colors.elevated,
                   }}
                 >
-                  <Ionicons name="trash-outline" size={22} color="#E0301E" />
+                  <Ionicons name="trash-outline" size={22} color={colors.primary} />
                 </View>
                 <Text
                   style={{
@@ -507,7 +507,7 @@ export default function EditMemberScreen() {
                 width: '100%',
                 alignItems: 'center',
                 borderRadius: 999,
-                backgroundColor: '#E0301E',
+                backgroundColor: colors.primary,
                 paddingVertical: 14,
               }}
             >
@@ -553,7 +553,7 @@ export default function EditMemberScreen() {
                     alignItems: 'center',
                     justifyContent: 'center',
                     borderRadius: 14,
-                    backgroundColor: '#E0301E',
+                    backgroundColor: colors.primary,
                   }}
                 >
                   <Ionicons name="pencil" size={12} color="#FFFFFF" />
@@ -582,7 +582,7 @@ export default function EditMemberScreen() {
               )}
             />
             {form.formState.errors.full_name ? (
-              <Text style={{ marginBottom: 12, color: '#E0301E', fontSize: 12 }}>
+              <Text style={{ marginBottom: 12, color: colors.primary, fontSize: 12 }}>
                 {form.formState.errors.full_name.message}
               </Text>
             ) : (
@@ -612,7 +612,7 @@ export default function EditMemberScreen() {
               )}
             />
             {form.formState.errors.phone ? (
-              <Text style={{ marginBottom: 12, color: '#E0301E', fontSize: 12 }}>
+              <Text style={{ marginBottom: 12, color: colors.primary, fontSize: 12 }}>
                 {form.formState.errors.phone.message}
               </Text>
             ) : (
@@ -645,7 +645,7 @@ export default function EditMemberScreen() {
                     alignItems: 'center',
                     justifyContent: 'center',
                     borderRadius: 4,
-                    backgroundColor: sameAsPhone ? '#E0301E' : 'transparent',
+                    backgroundColor: sameAsPhone ? colors.primary : 'transparent',
                     borderWidth: sameAsPhone ? 0 : 1,
                     borderColor: colors.muted,
                   }}
@@ -694,7 +694,7 @@ export default function EditMemberScreen() {
                       alignItems: 'center',
                       borderRadius: 999,
                       paddingVertical: 12,
-                      backgroundColor: selected ? '#E0301E' : colors.elevated,
+                      backgroundColor: selected ? colors.primary : colors.elevated,
                     }}
                   >
                     <Text
@@ -751,7 +751,7 @@ export default function EditMemberScreen() {
                       alignItems: 'center',
                       borderRadius: 16,
                       paddingVertical: 16,
-                      backgroundColor: selected ? '#E0301E' : colors.elevated,
+                      backgroundColor: selected ? colors.primary : colors.elevated,
                     }}
                   >
                     <Text
@@ -856,7 +856,7 @@ export default function EditMemberScreen() {
                 marginTop: 8,
                 alignItems: 'center',
                 borderRadius: 999,
-                backgroundColor: '#E0301E',
+                backgroundColor: colors.primary,
                 paddingVertical: 14,
               }}
             >
@@ -933,7 +933,7 @@ export default function EditMemberScreen() {
             </Text>
 
             {plansLoading ? (
-              <ActivityIndicator color="#E0301E" />
+              <ActivityIndicator color={colors.primary} />
             ) : (
               plans.map((plan) => {
                 const selected = selectedPlanId === plan.id;
@@ -949,7 +949,7 @@ export default function EditMemberScreen() {
                       backgroundColor: colors.card,
                       padding: 16,
                       borderWidth: selected ? 2 : 0,
-                      borderColor: '#E0301E',
+                      borderColor: colors.primary,
                     }}
                   >
                     {selected ? (
@@ -963,7 +963,7 @@ export default function EditMemberScreen() {
                           alignItems: 'center',
                           justifyContent: 'center',
                           borderRadius: 14,
-                          backgroundColor: '#E0301E',
+                          backgroundColor: colors.primary,
                         }}
                       >
                         <Ionicons name="checkmark" size={16} color="#FFF" />
@@ -1001,7 +1001,7 @@ export default function EditMemberScreen() {
               }}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Ionicons name="barbell" size={18} color="#E0301E" />
+                <Ionicons name="barbell" size={18} color={colors.primary} />
                 <Text style={{ fontFamily: 'Poppins_500Medium', color: colors.text }}>
                   With Trainer
                 </Text>
@@ -1015,7 +1015,7 @@ export default function EditMemberScreen() {
                 <Switch
                   value={withTrainer}
                   onValueChange={setWithTrainer}
-                  trackColor={{ false: '#3A3A3A', true: '#E0301E' }}
+                  trackColor={{ false: '#3A3A3A', true: colors.primary }}
                   thumbColor="#FFFFFF"
                 />
               </View>
@@ -1054,7 +1054,7 @@ export default function EditMemberScreen() {
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Text style={{ fontFamily: 'Poppins_700Bold', color: colors.text }}>Total</Text>
-                <Text style={{ fontFamily: 'Poppins_700Bold', color: '#E0301E' }}>
+                <Text style={{ fontFamily: 'Poppins_700Bold', color: colors.primary }}>
                   {formatINR(total)}
                 </Text>
               </View>
@@ -1080,7 +1080,7 @@ export default function EditMemberScreen() {
                 marginBottom: 20,
                 fontFamily: 'Poppins_500Medium',
                 fontSize: 13,
-                color: '#E0301E',
+                color: colors.primary,
               }}
             >
               Balance due {formatINR(due)}
@@ -1092,7 +1092,7 @@ export default function EditMemberScreen() {
               style={{
                 alignItems: 'center',
                 borderRadius: 999,
-                backgroundColor: '#E0301E',
+                backgroundColor: colors.primary,
                 paddingVertical: 14,
                 opacity: saving ? 0.7 : 1,
               }}

@@ -39,7 +39,7 @@ function shareWhatsApp(member: MemberDetail, payment: MemberPayment) {
 
 export function PaymentsTab({ member }: Props) {
   const router = useRouter();
-  const { isDark } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   const [subTab, setSubTab] = useState<(typeof SUB_TABS)[number]>('Payments');
 
   const { data: payments = [], isLoading } = useQuery({
@@ -67,7 +67,7 @@ export function PaymentsTab({ member }: Props) {
       : member.status === 'expiring'
         ? '#F59E0B'
         : member.status === 'expired'
-          ? '#E0301E'
+          ? colors.primary
           : '#9CA3AF';
 
   return (
@@ -100,7 +100,8 @@ export function PaymentsTab({ member }: Props) {
             <Pressable
               key={t}
               onPress={() => setSubTab(t)}
-              className={`rounded-full px-4 py-2 ${active ? 'bg-primary' : 'bg-app-chip dark:bg-dark-elevated'}`}
+              className={`rounded-full px-4 py-2 ${active ? '' : 'bg-app-chip dark:bg-dark-elevated'}`}
+              style={active ? { backgroundColor: colors.primary } : undefined}
             >
               <Text
                 className={active ? 'text-white' : 'text-app-muted dark:text-dark-muted'}
@@ -120,7 +121,7 @@ export function PaymentsTab({ member }: Props) {
           </Text>
         </View>
       ) : isLoading ? (
-        <ActivityIndicator color="#E0301E" />
+        <ActivityIndicator color={colors.primary} />
       ) : (
         <>
           <View className="mb-4 flex-row rounded-3xl bg-white dark:bg-dark-card">
@@ -140,7 +141,10 @@ export function PaymentsTab({ member }: Props) {
               <Text className="text-xs text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_400Regular' }}>
                 Due
               </Text>
-              <Text className="mt-1 text-2xl text-primary" style={{ fontFamily: 'Poppins_700Bold' }}>
+              <Text
+                className="mt-1 text-2xl"
+                style={{ fontFamily: 'Poppins_700Bold', color: colors.primary }}
+              >
                 {formatINR(totals.due)}
               </Text>
             </View>
@@ -161,10 +165,16 @@ export function PaymentsTab({ member }: Props) {
             </Text>
           ) : (
             <View className="relative pl-4">
-              <View className="absolute bottom-2 left-[7px] top-2 w-0.5 bg-primary" />
+              <View
+                className="absolute bottom-2 left-[7px] top-2 w-0.5"
+                style={{ backgroundColor: colors.primary }}
+              />
               {payments.map((payment) => (
                 <View key={payment.id} className="mb-3 flex-row">
-                  <View className="absolute -left-4 top-5 h-3.5 w-3.5 rounded-full border-2 border-primary bg-dark-bg" />
+                  <View
+                    className="absolute -left-4 top-5 h-3.5 w-3.5 rounded-full border-2 bg-dark-bg"
+                    style={{ borderColor: colors.primary }}
+                  />
                   <View className="ml-3 flex-1 rounded-2xl bg-white p-3.5 dark:bg-dark-card">
                     <View className="mb-1 flex-row items-start justify-between">
                       <View className="flex-1 pr-2">
@@ -226,7 +236,8 @@ export function PaymentsTab({ member }: Props) {
           )}
 
           <Pressable
-            className="mt-2 flex-row items-center justify-center gap-2 self-center rounded-full bg-primary px-5 py-3"
+            className="mt-2 flex-row items-center justify-center gap-2 self-center rounded-full px-5 py-3"
+            style={{ backgroundColor: colors.primary }}
             onPress={() =>
               router.push(`/add-payment?memberId=${member.id}` as `/add-payment?memberId=${string}`)
             }

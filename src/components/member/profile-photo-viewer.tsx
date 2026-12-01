@@ -10,6 +10,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useAppTheme } from '@/lib/theme-context';
+
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 const MIN_SCALE = 1;
 const MAX_SCALE = 4;
@@ -31,6 +33,7 @@ export function ProfilePhotoViewer({
   onReplace,
   onRemove,
 }: Props) {
+  const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const [menuOpen, setMenuOpen] = useState(false);
   const [showHint, setShowHint] = useState(true);
@@ -219,7 +222,7 @@ export function ProfilePhotoViewer({
 
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
           {busy ? (
-            <ActivityIndicator color="#E0301E" size="large" />
+            <ActivityIndicator color={colors.primary} size="large" />
           ) : uri ? (
             <GestureDetector gesture={composed}>
               <Animated.View style={[{ width: SCREEN_W, height: SCREEN_H * 0.75 }, imageStyle]}>
@@ -281,6 +284,8 @@ function MenuItem({
   onPress: () => void;
   danger?: boolean;
 }) {
+  const { colors } = useAppTheme();
+  const accent = danger ? colors.statusExpired : '#FFFFFF';
   return (
     <Pressable
       onPress={onPress}
@@ -292,12 +297,12 @@ function MenuItem({
         paddingVertical: 12,
       }}
     >
-      <Ionicons name={icon} size={18} color={danger ? '#E0301E' : '#FFFFFF'} />
+      <Ionicons name={icon} size={18} color={accent} />
       <Text
         style={{
           fontFamily: 'Poppins_500Medium',
           fontSize: 13,
-          color: danger ? '#E0301E' : '#FFFFFF',
+          color: accent,
         }}
       >
         {label}

@@ -1,18 +1,21 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Linking, Text, View, Pressable } from 'react-native';
+import { ActivityIndicator, Text, View, Pressable } from 'react-native';
 
 import { MemberAvatar } from '@/components/members/member-avatar';
+import { PaymentDetailSheet } from '@/components/member/payment-detail-sheet';
 import { formatDayMonth } from '@/lib/ist';
 import { formatINR } from '@/lib/format';
 import {
+  deletePayment,
   fetchMemberPayments,
   type MemberPayment,
 } from '@/lib/queries/member-payments';
 import type { MemberDetail } from '@/lib/queries/member-detail';
 import { useAppTheme } from '@/lib/theme-context';
+import { useUiStore } from '@/store/ui-store';
 
 type Props = {
   member: MemberDetail;
@@ -20,38 +23,50 @@ type Props = {
 
 const SUB_TABS = ['Payments', 'Plan', 'Activity'] as const;
 
-function planText(p: MemberPayment) {
-  if (!p.duration_months) return p.plan_name || 'Payment';
-  const trainer = p.with_trainer ? 'With Trainer' : 'Without Trainer';
-  return `${p.duration_months} Month${p.duration_months > 1 ? 's' : ''} · ${trainer}`;
-}
-
-function shareWhatsApp(member: MemberDetail, payment: MemberPayment) {
-  const phone = (member.whatsapp || member.phone).replace(/\D/g, '');
-  const digits = phone.length === 10 ? `91${phone}` : phone;
-  const amount = formatINR(payment.amount_paid);
-  const date = payment.payment_date ? formatDayMonth(payment.payment_date) : '';
-  const msg = encodeURIComponent(
-    `HI-FI FITNESS\nPayment received: ${amount}\nPlan: ${planText(payment)}\nDate: ${date}\nReceipt #${payment.receipt_number || '—'}`
-  );
-  Linking.openURL(`https://wa.me/${digits}?text=${msg}`);
+function paymentCaption(p: MemberPayment) {
+  if (p.start_date && p.end_date) {
+    return `${formatDayMonth(p.start_date)} → ${formatDayMonth(p.end_date)}`;
+  }
+  if (p.plan_name) return p.plan_name;
+  if (p.duration_months) {
+    return `${p.duration_months} Month${p.duration_months > 1 ? 's' : ''}`;
+  }
+  return 'Payment';
 }
 
 export function PaymentsTab({ member }: Props) {
   const router = useRouter();
-  const { colors, isDark } = useAppTheme();
+  const queryClient = useQueryClient();
+  const { colors } = useAppTheme();
+  const showToast = useUiStore((s) => s.showToast);
   const [subTab, setSubTab] = useState<(typeof SUB_TABS)[number]>('Payments');
+  const [selected, setSelected] = useState<MemberPayment | null>(null);
 
   const { data: payments = [], isLoading } = useQuery({
     queryKey: ['member-payments', member.id],
     queryFn: () => fetchMemberPayments(member.id),
   });
 
-  const totals = useMemo(() => {
-    const totalPaid = payments.reduce((s, p) => s + p.amount_paid, 0);
-    const due = payments.reduce((s, p) => s + Math.max(0, p.due_amount), 0);
-    return { totalPaid, due };
-  }, [payments]);
+  const totalPaid = useMemo(
+    () => payments.reduce((s, p) => s + p.amount_paid, 0),
+    [payments]
+  );
+
+  const remove = useMutation({
+    mutationFn: deletePayment,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['member-payments', member.id] });
+      await queryClient.invalidateQueries({ queryKey: ['member-detail', member.id] });
+      await queryClient.invalidateQueries({ queryKey: ['members-enriched'] });
+      await queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
+      await queryClient.invalidateQueries({ queryKey: ['payments-recent'] });
+      showToast('Payment deleted');
+      setSelected(null);
+    },
+    onError: (e) => {
+      showToast(e instanceof Error ? e.message : 'Delete failed');
+    },
+  });
 
   const statusLabel =
     member.status === 'active'
@@ -124,30 +139,16 @@ export function PaymentsTab({ member }: Props) {
         <ActivityIndicator color={colors.primary} />
       ) : (
         <>
-          <View className="mb-4 flex-row rounded-3xl bg-white dark:bg-dark-card">
-            <View className="flex-1 p-4">
-              <Text className="text-xs text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_400Regular' }}>
-                Total paid
-              </Text>
-              <Text
-                className="mt-1 text-2xl text-app-text dark:text-white"
-                style={{ fontFamily: 'Poppins_700Bold' }}
-              >
-                {formatINR(totals.totalPaid)}
-              </Text>
-            </View>
-            <View className="w-px bg-app-border dark:bg-dark-border" />
-            <View className="flex-1 p-4">
-              <Text className="text-xs text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_400Regular' }}>
-                Due
-              </Text>
-              <Text
-                className="mt-1 text-2xl"
-                style={{ fontFamily: 'Poppins_700Bold', color: colors.primary }}
-              >
-                {formatINR(totals.due)}
-              </Text>
-            </View>
+          <View className="mb-4 rounded-3xl bg-white p-4 dark:bg-dark-card">
+            <Text className="text-xs text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_400Regular' }}>
+              Total paid
+            </Text>
+            <Text
+              className="mt-1 text-2xl text-app-text dark:text-white"
+              style={{ fontFamily: 'Poppins_700Bold' }}
+            >
+              {formatINR(totalPaid)}
+            </Text>
           </View>
 
           <View className="mb-3 flex-row items-center justify-between">
@@ -170,45 +171,28 @@ export function PaymentsTab({ member }: Props) {
                 style={{ backgroundColor: colors.primary }}
               />
               {payments.map((payment) => (
-                <View key={payment.id} className="mb-3 flex-row">
+                <Pressable
+                  key={payment.id}
+                  className="mb-3 flex-row"
+                  onPress={() => setSelected(payment)}
+                >
                   <View
                     className="absolute -left-4 top-5 h-3.5 w-3.5 rounded-full border-2 bg-dark-bg"
                     style={{ borderColor: colors.primary }}
                   />
                   <View className="ml-3 flex-1 rounded-2xl bg-white p-3.5 dark:bg-dark-card">
-                    <View className="mb-1 flex-row items-start justify-between">
-                      <View className="flex-1 pr-2">
-                        <Text
-                          className="text-xl text-app-text dark:text-white"
-                          style={{ fontFamily: 'Poppins_700Bold' }}
-                        >
-                          {formatINR(payment.amount_paid)}
-                        </Text>
-                        <Text
-                          className="mt-0.5 text-xs text-app-muted dark:text-dark-muted"
-                          style={{ fontFamily: 'Poppins_400Regular' }}
-                        >
-                          {planText(payment)}
-                        </Text>
-                      </View>
-                      <View className="flex-row gap-2">
-                        <Pressable
-                          className="h-9 w-9 items-center justify-center rounded-full bg-app-chip dark:bg-dark-elevated"
-                          onPress={() =>
-                            router.push(`/receipt/${payment.id}` as `/receipt/${string}`)
-                          }
-                        >
-                          <Ionicons name="document-text-outline" size={16} color={isDark ? '#FFF' : '#1A1A1A'} />
-                        </Pressable>
-                        <Pressable
-                          className="h-9 w-9 items-center justify-center rounded-full"
-                          style={{ backgroundColor: '#25D366' }}
-                          onPress={() => shareWhatsApp(member, payment)}
-                        >
-                          <Ionicons name="logo-whatsapp" size={16} color="#FFF" />
-                        </Pressable>
-                      </View>
-                    </View>
+                    <Text
+                      className="text-xl text-app-text dark:text-white"
+                      style={{ fontFamily: 'Poppins_700Bold' }}
+                    >
+                      {formatINR(payment.amount_paid)}
+                    </Text>
+                    <Text
+                      className="mt-0.5 text-xs text-app-muted dark:text-dark-muted"
+                      style={{ fontFamily: 'Poppins_400Regular' }}
+                    >
+                      {paymentCaption(payment)}
+                    </Text>
 
                     <View className="mt-2 flex-row items-center justify-between">
                       <View className="flex-row flex-wrap gap-2">
@@ -226,11 +210,13 @@ export function PaymentsTab({ member }: Props) {
                         </View>
                       </View>
                       <Text className="text-[11px] text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_400Regular' }}>
-                        {payment.payment_date ? formatDayMonth(payment.payment_date) : formatDayMonth(payment.created_at.slice(0, 10))}
+                        {payment.payment_date
+                          ? formatDayMonth(payment.payment_date)
+                          : formatDayMonth(payment.created_at.slice(0, 10))}
                       </Text>
                     </View>
                   </View>
-                </View>
+                </Pressable>
               ))}
             </View>
           )}
@@ -249,6 +235,14 @@ export function PaymentsTab({ member }: Props) {
           </Pressable>
         </>
       )}
+
+      <PaymentDetailSheet
+        visible={!!selected}
+        payment={selected}
+        member={member}
+        onClose={() => setSelected(null)}
+        onDelete={(paymentId) => remove.mutate(paymentId)}
+      />
     </View>
   );
 }

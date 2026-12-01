@@ -3,102 +3,190 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, ScrollView, Switch, Text, TextInput, View, Pressable } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MemberAvatar } from '@/components/members/member-avatar';
-import { addMonthsISO } from '@/lib/add-days';
 import { formatDayMonth, todayIST } from '@/lib/ist';
-import { formatINR } from '@/lib/format';
+import { fetchEnrichedMembers } from '@/lib/queries/gym-data';
 import { fetchMemberDetail } from '@/lib/queries/member-detail';
 import {
-  createPaymentRecord,
+  createSimplePaymentRecord,
   defaultStartDate,
+  durationMonthsFromPrior,
+  endDateFromStart,
   fetchMemberPayments,
 } from '@/lib/queries/member-payments';
 import { fetchActivePlans } from '@/lib/queries/plans';
 import { useAppTheme } from '@/lib/theme-context';
 import { useUiStore } from '@/store/ui-store';
-import type { PlanRow } from '@/types/plans';
+import type { MemberWithMembership } from '@/types/members';
 
-const MODES = ['Cash', 'UPI', 'Card', 'Bank'] as const;
+const MODES = ['Cash', 'UPI'] as const;
+const FALLBACK_MONTHS = [1, 3, 6, 12];
+
+function toISODate(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 export default function AddPaymentScreen() {
-  const { memberId } = useLocalSearchParams<{ memberId: string }>();
+  const { memberId: paramMemberId } = useLocalSearchParams<{ memberId?: string }>();
+  const lockedMemberId = typeof paramMemberId === 'string' && paramMemberId ? paramMemberId : null;
+
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
   const showToast = useUiStore((s) => s.showToast);
 
-  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
-  const [withTrainer, setWithTrainer] = useState(false);
+  const [pickedMemberId, setPickedMemberId] = useState<string | null>(lockedMemberId);
+  const [memberSearch, setMemberSearch] = useState('');
+  const [months, setMonths] = useState(1);
+  const [amountPaid, setAmountPaid] = useState('');
   const [startDate, setStartDate] = useState(todayIST());
   const [paymentDate, setPaymentDate] = useState(todayIST());
-  const [amountPaid, setAmountPaid] = useState('0');
   const [mode, setMode] = useState<(typeof MODES)[number]>('UPI');
+  const [note, setNote] = useState('');
   const [showStartPicker, setShowStartPicker] = useState(false);
   const [showPayPicker, setShowPayPicker] = useState(false);
   const [saving, setSaving] = useState(false);
   const [startReady, setStartReady] = useState(false);
+  const [monthsReady, setMonthsReady] = useState(false);
 
-  const { data: member, isLoading: memberLoading } = useQuery({
+  const memberId = lockedMemberId ?? pickedMemberId;
+
+  const { data: memberDetail, isLoading: detailLoading } = useQuery({
     queryKey: ['member-detail', memberId],
-    queryFn: () => fetchMemberDetail(memberId),
+    queryFn: () => fetchMemberDetail(memberId!),
     enabled: !!memberId,
   });
 
-  const { data: payments = [] } = useQuery({
-    queryKey: ['member-payments', memberId],
-    queryFn: () => fetchMemberPayments(memberId),
-    enabled: !!memberId,
+  const { data: allMembers = [], isLoading: membersLoading } = useQuery({
+    queryKey: ['members-enriched'],
+    queryFn: fetchEnrichedMembers,
+    enabled: !lockedMemberId,
   });
 
-  const { data: plans = [], isLoading: plansLoading } = useQuery({
+  const { data: plans = [] } = useQuery({
     queryKey: ['plans-active'],
     queryFn: fetchActivePlans,
   });
 
-  useEffect(() => {
-    if (!member || startReady) return;
-    setStartDate(defaultStartDate(member.joining_date, payments));
-    setStartReady(true);
-  }, [member, payments, startReady]);
-
-  const selectedPlan: PlanRow | null = useMemo(
-    () => plans.find((p) => p.id === selectedPlanId) ?? null,
-    [plans, selectedPlanId]
+  const pickedMember = useMemo(
+    () => allMembers.find((m) => m.id === pickedMemberId) ?? null,
+    [allMembers, pickedMemberId]
   );
 
-  const endDate = selectedPlan ? addMonthsISO(startDate, selectedPlan.duration_months) : null;
-  const total = selectedPlan
-    ? withTrainer
-      ? selectedPlan.price_with_trainer
-      : selectedPlan.price_without_trainer
-    : 0;
-  const paid = Math.max(0, Number(amountPaid) || 0);
-  const due = Math.max(0, total - paid);
+  const displayMember = memberDetail ?? pickedMember;
+
+  const { data: payments = [], isLoading: paymentsLoading } = useQuery({
+    queryKey: ['member-payments', memberId],
+    queryFn: () => fetchMemberPayments(memberId!),
+    enabled: !!memberId,
+  });
+
+  const monthOptions = useMemo(() => {
+    const fromPlans = plans.map((p) => p.duration_months).filter((n) => n > 0);
+    const set = new Set([...fromPlans, ...FALLBACK_MONTHS]);
+    return [...set].sort((a, b) => a - b);
+  }, [plans]);
+
+  const selectedPlan = useMemo(
+    () => plans.find((p) => p.duration_months === months) ?? null,
+    [plans, months]
+  );
+
+  const endDate = endDateFromStart(startDate, months);
+
+  useEffect(() => {
+    setStartReady(false);
+    setMonthsReady(false);
+  }, [memberId]);
+
+  useEffect(() => {
+    if (!memberId || startReady || paymentsLoading || detailLoading) return;
+    setStartDate(defaultStartDate(memberDetail?.joining_date ?? null, payments));
+    setStartReady(true);
+  }, [
+    memberId,
+    payments,
+    paymentsLoading,
+    detailLoading,
+    startReady,
+    memberDetail?.joining_date,
+  ]);
+
+  useEffect(() => {
+    if (!memberId || monthsReady || paymentsLoading) return;
+    const prior = durationMonthsFromPrior(payments);
+    const next = monthOptions.includes(prior) ? prior : monthOptions[0] ?? 1;
+    setMonths(next);
+    setMonthsReady(true);
+  }, [memberId, payments, paymentsLoading, monthsReady, monthOptions]);
+
+  // Autofill amount when months / plan changes
+  useEffect(() => {
+    if (!monthsReady) return;
+    if (selectedPlan) {
+      setAmountPaid(String(selectedPlan.price_without_trainer));
+    }
+  }, [selectedPlan, monthsReady, months]);
+
+  const filteredMembers = useMemo(() => {
+    const q = memberSearch.trim().toLowerCase();
+    if (!q) return allMembers;
+    return allMembers.filter(
+      (m) =>
+        m.full_name.toLowerCase().includes(q) ||
+        m.phone.replace(/\s/g, '').includes(q.replace(/\s/g, ''))
+    );
+  }, [allMembers, memberSearch]);
+
+  function selectMonths(n: number) {
+    setMonths(n);
+    const plan = plans.find((p) => p.duration_months === n);
+    if (plan) setAmountPaid(String(plan.price_without_trainer));
+  }
 
   async function onSave() {
-    if (!memberId || !selectedPlan) {
-      showToast('Select a plan');
+    if (!memberId) {
+      showToast('Select a member');
       return;
     }
+    const paid = Number(amountPaid);
+    if (!amountPaid.trim() || Number.isNaN(paid) || paid <= 0) {
+      showToast('Enter amount paid');
+      return;
+    }
+
     setSaving(true);
     try {
-      await createPaymentRecord({
+      await createSimplePaymentRecord({
         member_id: memberId,
-        plan: selectedPlan,
-        with_trainer: withTrainer,
-        start_date: startDate,
         amount_paid: paid,
+        start_date: startDate,
+        end_date: endDate,
+        duration_months: months,
         payment_mode: mode.toLowerCase(),
         payment_date: paymentDate,
-        type: 'plan',
+        notes: note,
       });
       await queryClient.invalidateQueries({ queryKey: ['member-payments', memberId] });
       await queryClient.invalidateQueries({ queryKey: ['member-detail', memberId] });
       await queryClient.invalidateQueries({ queryKey: ['members-enriched'] });
       await queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
+      await queryClient.invalidateQueries({ queryKey: ['payments-recent'] });
       showToast('Payment saved');
       router.replace({
         pathname: '/member/[id]',
@@ -111,207 +199,385 @@ export default function AddPaymentScreen() {
     }
   }
 
-  if (memberLoading || !member) {
+  if (lockedMemberId && detailLoading) {
     return (
-      <SafeAreaView className="flex-1 items-center justify-center bg-app-bg dark:bg-dark-bg">
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator color={colors.primary} />
       </SafeAreaView>
     );
   }
 
+  if (lockedMemberId && !memberDetail) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ fontFamily: 'Poppins_500Medium', color: colors.primary }}>Member not found</Text>
+      </SafeAreaView>
+    );
+  }
+
+  const showPicker = !lockedMemberId && !pickedMemberId;
+
   return (
-    <SafeAreaView className="flex-1 bg-app-bg dark:bg-dark-bg">
-      <View className="flex-row items-center gap-3 px-4 pb-2 pt-1">
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+          paddingHorizontal: 16,
+          paddingBottom: 8,
+        }}
+      >
         <Pressable
-          onPress={() => router.back()}
-          className="h-10 w-10 items-center justify-center rounded-xl bg-app-chip dark:bg-dark-elevated"
+          onPress={() => {
+            if (!lockedMemberId && pickedMemberId) {
+              setPickedMemberId(null);
+              setStartReady(false);
+              setMonthsReady(false);
+              return;
+            }
+            router.back();
+          }}
+          style={{
+            height: 40,
+            width: 40,
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderRadius: 12,
+            backgroundColor: colors.elevated,
+          }}
         >
-          <Ionicons name="arrow-back" size={20} color={isDark ? '#FFF' : '#1A1A1A'} />
+          <Ionicons name="arrow-back" size={20} color={colors.text} />
         </Pressable>
-        <Text className="text-xl text-app-text dark:text-white" style={{ fontFamily: 'Poppins_700Bold' }}>
+        <Text style={{ flex: 1, fontFamily: 'Poppins_700Bold', fontSize: 20, color: colors.text }}>
           Add Payment
         </Text>
       </View>
 
-      <ScrollView className="flex-1 px-4" contentContainerStyle={{ paddingBottom: 32 }}>
-        <View className="mb-4 flex-row items-center rounded-2xl bg-white p-3 dark:bg-dark-card">
-          <MemberAvatar name={member.full_name} uri={member.photo_url} size={52} />
-          <Text
-            className="ml-3 flex-1 text-base text-app-text dark:text-white"
-            style={{ fontFamily: 'Poppins_600SemiBold' }}
+      {showPicker ? (
+        <View style={{ flex: 1, paddingHorizontal: 16 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              borderRadius: 14,
+              backgroundColor: colors.card,
+              paddingHorizontal: 12,
+              height: 44,
+              marginBottom: 10,
+            }}
           >
-            {member.full_name}
-          </Text>
-        </View>
-
-        <Text className="mb-3 text-lg text-app-text dark:text-white" style={{ fontFamily: 'Poppins_700Bold' }}>
-          Select Plan
-        </Text>
-
-        {plansLoading ? (
-          <ActivityIndicator color={colors.primary} />
-        ) : (
-          plans.map((plan) => {
-            const selected = selectedPlanId === plan.id;
-            const price = withTrainer ? plan.price_with_trainer : plan.price_without_trainer;
-            return (
-              <Pressable
-                key={plan.id}
-                onPress={() => setSelectedPlanId(plan.id)}
-                className={`relative mb-3 rounded-2xl bg-white p-4 dark:bg-dark-card ${
-                  selected ? 'border-2' : 'border border-transparent'
-                }`}
-                style={selected ? { borderColor: colors.primary } : undefined}
-              >
-                {selected ? (
-                  <View
-                    className="absolute -right-2 -top-2 h-7 w-7 items-center justify-center rounded-full"
-                    style={{ backgroundColor: colors.primary }}
-                  >
-                    <Ionicons name="checkmark" size={16} color="#FFF" />
-                  </View>
-                ) : null}
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-base text-app-text dark:text-white" style={{ fontFamily: 'Poppins_600SemiBold' }}>
-                    {plan.duration_months} Month{plan.duration_months > 1 ? 's' : ''}
-                  </Text>
-                  <Text className="text-base text-app-text dark:text-white" style={{ fontFamily: 'Poppins_700Bold' }}>
-                    {formatINR(price)}
-                  </Text>
-                </View>
-              </Pressable>
-            );
-          })
-        )}
-
-        <View className="mb-4 flex-row items-center justify-between rounded-2xl bg-white px-4 py-3 dark:bg-dark-card">
-          <View className="flex-row items-center gap-2">
-            <Ionicons name="barbell" size={18} color={colors.primary} />
-            <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
-              With Trainer
-            </Text>
+            <Ionicons name="search" size={18} color={colors.muted} />
+            <TextInput
+              style={{
+                flex: 1,
+                marginLeft: 8,
+                fontFamily: 'Poppins_400Regular',
+                fontSize: 14,
+                color: colors.text,
+              }}
+              placeholder="Search member"
+              placeholderTextColor={colors.muted}
+              value={memberSearch}
+              onChangeText={setMemberSearch}
+            />
           </View>
-          <Switch
-            value={withTrainer}
-            onValueChange={setWithTrainer}
-            trackColor={{ false: '#3A3A3A', true: colors.primary }}
-            thumbColor="#FFFFFF"
-          />
-        </View>
-
-        <Text className="mb-2 text-sm text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_500Medium' }}>
-          Start date
-        </Text>
-        <Pressable
-          className="mb-2 flex-row items-center justify-between rounded-2xl bg-app-chip px-4 py-3.5 dark:bg-dark-elevated"
-          onPress={() => setShowStartPicker(true)}
-        >
-          <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
-            {formatDayMonth(startDate)}
-          </Text>
-          <Ionicons name="calendar" size={18} color="#9CA3AF" />
-        </Pressable>
-        {endDate ? (
-          <Text className="mb-4 text-xs text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_400Regular' }}>
-            End date auto: {formatDayMonth(endDate)}
-          </Text>
-        ) : (
-          <View className="mb-4" />
-        )}
-        {showStartPicker ? (
-          <DateTimePicker
-            value={new Date(`${startDate}T00:00:00`)}
-            mode="date"
-            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-            onChange={(_, date) => {
-              setShowStartPicker(Platform.OS === 'ios');
-              if (date) setStartDate(date.toISOString().slice(0, 10));
-            }}
-          />
-        ) : null}
-
-        <Text className="mb-2 text-sm text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_500Medium' }}>
-          Amount paid
-        </Text>
-        <TextInput
-          className="mb-2 rounded-2xl bg-app-chip px-4 py-3.5 text-base text-app-text dark:bg-dark-elevated dark:text-white"
-          style={{ fontFamily: 'Poppins_500Medium' }}
-          keyboardType="numeric"
-          value={amountPaid}
-          onChangeText={setAmountPaid}
-          placeholder="0"
-          placeholderTextColor="#9CA3AF"
-        />
-        <Text
-          className="mb-4 text-sm"
-          style={{ fontFamily: 'Poppins_500Medium', color: colors.primary }}
-        >
-          Balance due {formatINR(due)} · Total {formatINR(total)}
-        </Text>
-
-        <Text className="mb-2 text-sm text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_500Medium' }}>
-          Payment mode
-        </Text>
-        <View className="mb-4 flex-row flex-wrap gap-2">
-          {MODES.map((m) => {
-            const selected = mode === m;
-            return (
-              <Pressable
-                key={m}
-                onPress={() => setMode(m)}
-                className={`rounded-full px-4 py-2 ${selected ? '' : 'bg-app-chip dark:bg-dark-elevated'}`}
-                style={selected ? { backgroundColor: colors.primary } : undefined}
-              >
-                <Text
-                  className={selected ? 'text-white' : 'text-app-text dark:text-white'}
-                  style={{ fontFamily: 'Poppins_500Medium' }}
-                >
-                  {m}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <Text className="mb-2 text-sm text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_500Medium' }}>
-          Payment date
-        </Text>
-        <Pressable
-          className="mb-6 flex-row items-center justify-between rounded-2xl bg-app-chip px-4 py-3.5 dark:bg-dark-elevated"
-          onPress={() => setShowPayPicker(true)}
-        >
-          <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
-            {formatDayMonth(paymentDate)}
-          </Text>
-          <Ionicons name="calendar" size={18} color="#9CA3AF" />
-        </Pressable>
-        {showPayPicker ? (
-          <DateTimePicker
-            value={new Date(`${paymentDate}T00:00:00`)}
-            mode="date"
-            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-            onChange={(_, date) => {
-              setShowPayPicker(Platform.OS === 'ios');
-              if (date) setPaymentDate(date.toISOString().slice(0, 10));
-            }}
-          />
-        ) : null}
-
-        <Pressable
-          className="items-center rounded-full py-3.5"
-          style={{ backgroundColor: colors.primary }}
-          onPress={onSave}
-          disabled={saving}
-        >
-          {saving ? (
-            <ActivityIndicator color="#FFF" />
+          {membersLoading ? (
+            <ActivityIndicator color={colors.primary} />
           ) : (
-            <Text className="text-base text-white" style={{ fontFamily: 'Poppins_600SemiBold' }}>
-              Save Payment
-            </Text>
+            <FlatList
+              data={filteredMembers}
+              keyExtractor={(item) => item.id}
+              contentContainerStyle={{ paddingBottom: 32 }}
+              ListEmptyComponent={
+                <Text
+                  style={{
+                    textAlign: 'center',
+                    marginTop: 40,
+                    fontFamily: 'Poppins_400Regular',
+                    color: colors.muted,
+                  }}
+                >
+                  No members found
+                </Text>
+              }
+              renderItem={({ item }: { item: MemberWithMembership }) => (
+                <Pressable
+                  onPress={() => {
+                    setPickedMemberId(item.id);
+                    setMemberSearch('');
+                  }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                    marginBottom: 8,
+                    borderRadius: 14,
+                    backgroundColor: colors.card,
+                    padding: 10,
+                  }}
+                >
+                  <MemberAvatar name={item.full_name} uri={item.photo_url} size={40} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 14, color: colors.text }}>
+                      {item.full_name}
+                    </Text>
+                    <Text style={{ fontFamily: 'Poppins_400Regular', fontSize: 12, color: colors.muted }}>
+                      {item.phone}
+                    </Text>
+                  </View>
+                </Pressable>
+              )}
+            />
           )}
-        </Pressable>
-      </ScrollView>
+        </View>
+      ) : (
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 28 }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Compact member */}
+          {displayMember ? (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+                marginBottom: 12,
+                borderRadius: 14,
+                backgroundColor: colors.card,
+                paddingHorizontal: 10,
+                paddingVertical: 8,
+              }}
+            >
+              <MemberAvatar
+                name={displayMember.full_name}
+                uri={displayMember.photo_url}
+                size={40}
+              />
+              <Text
+                style={{ flex: 1, fontFamily: 'Poppins_600SemiBold', fontSize: 15, color: colors.text }}
+                numberOfLines={1}
+              >
+                {displayMember.full_name}
+              </Text>
+              {!lockedMemberId ? (
+                <Pressable onPress={() => setPickedMemberId(null)} hitSlop={8}>
+                  <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 12, color: colors.primary }}>
+                    Change
+                  </Text>
+                </Pressable>
+              ) : (
+                <Ionicons name="lock-closed" size={14} color={colors.muted} />
+              )}
+            </View>
+          ) : null}
+
+          {/* Months */}
+          <Text style={labelStyle(colors.muted)}>Months</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+            {monthOptions.map((n) => {
+              const selected = months === n;
+              return (
+                <Pressable
+                  key={n}
+                  onPress={() => selectMonths(n)}
+                  style={{
+                    minWidth: 64,
+                    alignItems: 'center',
+                    borderRadius: 999,
+                    paddingHorizontal: 14,
+                    paddingVertical: 8,
+                    backgroundColor: selected ? colors.primary : colors.elevated,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: 'Poppins_600SemiBold',
+                      fontSize: 13,
+                      color: selected ? '#FFFFFF' : colors.text,
+                    }}
+                  >
+                    {n} mo
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {/* Amount */}
+          <Text style={labelStyle(colors.muted)}>Amount paid</Text>
+          <TextInput
+            style={[inputStyle(colors), { marginBottom: 12, paddingVertical: 11 }]}
+            keyboardType="numeric"
+            value={amountPaid}
+            onChangeText={setAmountPaid}
+            placeholder="Enter amount"
+            placeholderTextColor={colors.muted}
+          />
+
+          {/* Dates side by side */}
+          <View style={{ flexDirection: 'row', gap: 10, marginBottom: 6 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={labelStyle(colors.muted)}>Validity start</Text>
+              <Pressable
+                onPress={() => setShowStartPicker(true)}
+                style={[
+                  inputStyle(colors),
+                  {
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingVertical: 11,
+                  },
+                ]}
+              >
+                <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 13, color: colors.text }}>
+                  {formatDayMonth(startDate)}
+                </Text>
+                <Ionicons name="calendar" size={16} color={colors.muted} />
+              </Pressable>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={labelStyle(colors.muted)}>Payment date</Text>
+              <Pressable
+                onPress={() => setShowPayPicker(true)}
+                style={[
+                  inputStyle(colors),
+                  {
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingVertical: 11,
+                  },
+                ]}
+              >
+                <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 13, color: colors.text }}>
+                  {formatDayMonth(paymentDate)}
+                </Text>
+                <Ionicons name="calendar" size={16} color={colors.muted} />
+              </Pressable>
+            </View>
+          </View>
+
+          {showStartPicker ? (
+            <DateTimePicker
+              value={new Date(`${startDate}T00:00:00`)}
+              mode="date"
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              onChange={(_, date) => {
+                setShowStartPicker(Platform.OS === 'ios');
+                if (date) setStartDate(toISODate(date));
+              }}
+            />
+          ) : null}
+          {showPayPicker ? (
+            <DateTimePicker
+              value={new Date(`${paymentDate}T00:00:00`)}
+              mode="date"
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              onChange={(_, date) => {
+                setShowPayPicker(Platform.OS === 'ios');
+                if (date) setPaymentDate(toISODate(date));
+              }}
+            />
+          ) : null}
+
+          <Text
+            style={{
+              fontFamily: 'Poppins_500Medium',
+              fontSize: 13,
+              color: colors.primary,
+              marginBottom: 12,
+            }}
+          >
+            Valid upto {formatDayMonth(endDate)} · {months} month{months > 1 ? 's' : ''}
+          </Text>
+
+          {/* Mode */}
+          <Text style={labelStyle(colors.muted)}>Payment mode</Text>
+          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+            {MODES.map((m) => {
+              const selected = mode === m;
+              return (
+                <Pressable
+                  key={m}
+                  onPress={() => setMode(m)}
+                  style={{
+                    borderRadius: 999,
+                    paddingHorizontal: 16,
+                    paddingVertical: 8,
+                    backgroundColor: selected ? colors.primary : colors.elevated,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: 'Poppins_500Medium',
+                      fontSize: 13,
+                      color: selected ? '#FFFFFF' : colors.text,
+                    }}
+                  >
+                    {m}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {/* Note compact */}
+          <Text style={labelStyle(colors.muted)}>Note (optional)</Text>
+          <TextInput
+            style={[inputStyle(colors), { marginBottom: 16, paddingVertical: 11 }]}
+            value={note}
+            onChangeText={setNote}
+            placeholder="Optional note"
+            placeholderTextColor={colors.muted}
+          />
+
+          <Pressable
+            onPress={() => void onSave()}
+            disabled={saving || !startReady || !monthsReady}
+            style={{
+              alignItems: 'center',
+              borderRadius: 999,
+              paddingVertical: 13,
+              backgroundColor: colors.primary,
+              opacity: saving ? 0.7 : 1,
+            }}
+          >
+            {saving ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 15, color: '#FFFFFF' }}>
+                Save Payment
+              </Text>
+            )}
+          </Pressable>
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
+}
+
+function labelStyle(muted: string) {
+  return {
+    fontFamily: 'Poppins_500Medium' as const,
+    fontSize: 12,
+    color: muted,
+    marginBottom: 6,
+  };
+}
+
+function inputStyle(colors: { card: string; text: string }) {
+  return {
+    borderRadius: 14,
+    backgroundColor: colors.card,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    fontFamily: 'Poppins_500Medium' as const,
+    fontSize: 14,
+    color: colors.text,
+  };
 }

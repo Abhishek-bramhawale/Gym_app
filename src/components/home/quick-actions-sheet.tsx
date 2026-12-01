@@ -14,15 +14,9 @@ const ACTIONS = [
     icon: 'person-add' as const,
   },
   {
-    key: 'renew',
-    title: 'Renew Membership',
-    subtitle: 'Extend an existing plan',
-    icon: 'refresh' as const,
-  },
-  {
-    key: 'collect',
-    title: 'Collect Payment',
-    subtitle: 'Record due or partial payment',
+    key: 'payment',
+    title: 'Add Payment',
+    subtitle: 'Record amount paid for a date range',
     icon: 'cash' as const,
   },
 ] as const;
@@ -32,16 +26,16 @@ export function QuickActionsSheet() {
   const { colors } = useAppTheme();
   const open = useUiStore((s) => s.quickActionsOpen);
   const close = useUiStore((s) => s.closeQuickActions);
-  const showToast = useUiStore((s) => s.showToast);
 
   function onAction(key: (typeof ACTIONS)[number]['key']) {
+    close();
     if (key === 'add') {
-      close();
       router.push('/add-member' as const);
       return;
     }
-    showToast('Coming soon');
-    close();
+    if (key === 'payment') {
+      router.push('/add-payment' as const);
+    }
   }
 
   return (

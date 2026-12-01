@@ -177,7 +177,6 @@ export default function MemberProfileScreen() {
     !!data?.whatsapp &&
     data.whatsapp.replace(/\D/g, '') === data.phone.replace(/\D/g, '');
   const age = data?.dob ? ageFromDob(data.dob, todayIST()) : null;
-  const due = Number(data?.latest_payment?.due_amount ?? 0);
   const genderIcon =
     data?.gender?.toLowerCase() === 'female'
       ? ('female' as const)
@@ -378,7 +377,7 @@ export default function MemberProfileScreen() {
             style={{
               marginBottom: 20,
               flexDirection: 'row',
-              justifyContent: 'space-between',
+              justifyContent: 'space-evenly',
               paddingHorizontal: 8,
             }}
           >
@@ -401,22 +400,11 @@ export default function MemberProfileScreen() {
                   onPress: () => openWhatsApp(whatsappNumber),
                 },
                 {
-                  key: 'renew',
-                  label: 'Renew',
-                  icon: 'refresh' as const,
+                  key: 'payment',
+                  label: 'Add Payment',
+                  icon: 'cash' as const,
                   bg: colors.primary,
                   color: '#FFFFFF',
-                  onPress: () =>
-                    router.push(
-                      `/add-payment?memberId=${id}` as `/add-payment?memberId=${string}`
-                    ),
-                },
-                {
-                  key: 'due',
-                  label: 'Collect Due',
-                  icon: 'wallet' as const,
-                  bg: colors.elevated,
-                  color: colors.text,
                   onPress: () =>
                     router.push(
                       `/add-payment?memberId=${id}` as `/add-payment?memberId=${string}`
@@ -549,14 +537,13 @@ export default function MemberProfileScreen() {
                 />
               </View>
 
-              {/* Current Plan card */}
+              {/* Current membership card */}
               <View
                 style={{
                   borderRadius: 24,
                   backgroundColor: colors.card,
                   paddingHorizontal: 16,
-                  paddingTop: 16,
-                  paddingBottom: due > 0 ? 14 : 16,
+                  paddingVertical: 16,
                 }}
               >
                 <Text
@@ -567,7 +554,7 @@ export default function MemberProfileScreen() {
                     marginBottom: 6,
                   }}
                 >
-                  Current Plan
+                  Current Membership
                 </Text>
                 <View
                   style={{
@@ -585,7 +572,9 @@ export default function MemberProfileScreen() {
                       paddingRight: 12,
                     }}
                   >
-                    {planLabel(data)}
+                    {data.start_date && data.end_date
+                      ? `${formatDayMonth(data.start_date)} → ${formatDayMonth(data.end_date)}`
+                      : planLabel(data)}
                   </Text>
                   <Text
                     style={{
@@ -594,31 +583,11 @@ export default function MemberProfileScreen() {
                       color: colors.text,
                     }}
                   >
-                    {data.latest_payment ? formatINR(data.latest_payment.final_amount) : '—'}
+                    {data.latest_payment
+                      ? formatINR(data.latest_payment.amount_paid)
+                      : '—'}
                   </Text>
                 </View>
-                {due > 0 ? (
-                  <View style={{ marginTop: 14, alignItems: 'center' }}>
-                    <View
-                      style={{
-                        borderRadius: 999,
-                        backgroundColor: colors.primary,
-                        paddingHorizontal: 14,
-                        paddingVertical: 7,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontFamily: 'Poppins_600SemiBold',
-                          fontSize: 12,
-                          color: '#FFFFFF',
-                        }}
-                      >
-                        Balance due {formatINR(due)}
-                      </Text>
-                    </View>
-                  </View>
-                ) : null}
               </View>
             </>
           ) : tab === 'Payments' ? (

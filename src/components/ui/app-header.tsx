@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View, Pressable } from 'react-native';
 
 import { useAppTheme } from '@/lib/theme-context';
 

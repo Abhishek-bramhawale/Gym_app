@@ -1,24 +1,26 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Modal,
-  Platform,
-  Pressable,
-  Text,
-  View,
-} from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Dimensions, Modal, Platform, ScrollView, Text, View, Pressable } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BeforeAfterSlider } from '@/components/member/before-after-slider';
+import {
+  UploadProgressDialog,
+  type UploadProgressInfo,
+} from '@/components/member/upload-progress-dialog';
+import { ZoomableImage } from '@/components/member/zoomable-image';
 import { MemberAvatar } from '@/components/members/member-avatar';
-import { cloudinaryLarge, cloudinaryThumb } from '@/lib/cloudinary';
+import { cloudinaryLarge, cloudinaryThumb, UploadAbortedError } from '@/lib/cloudinary';
 import { formatDayMonth, todayIST } from '@/lib/ist';
 import { monthYearLabel } from '@/lib/format';
-import { pickTransformationSource } from '@/lib/image';
+import {
+  captureTransformationPhoto,
+  pickTransformationGallery,
+} from '@/lib/image';
 import {
   addTransformationPhoto,
   deleteTransformationPhoto,
@@ -29,19 +31,47 @@ import type { MemberDetail } from '@/lib/queries/member-detail';
 import { useAppTheme } from '@/lib/theme-context';
 import { useUiStore } from '@/store/ui-store';
 
+const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
+const VIEWER_IMAGE_H = SCREEN_H * 0.78;
+
+const EMPTY_UPLOAD: UploadProgressInfo = {
+  visible: false,
+  current: 0,
+  total: 0,
+  overallPercent: 0,
+  filePercent: 0,
+  speedBps: 0,
+  loadedBytes: 0,
+  totalBytes: 0,
+};
+
 type Props = {
   member: MemberDetail;
 };
 
 export function PhotosTab({ member }: Props) {
   const { isDark } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const showToast = useUiStore((s) => s.showToast);
   const queryClient = useQueryClient();
+  const abortRef = useRef<AbortController | null>(null);
   const [viewer, setViewer] = useState<TransformationPhoto | null>(null);
-  const [pendingUri, setPendingUri] = useState<string | null>(null);
+  const [showZoomHint, setShowZoomHint] = useState(true);
+  const [pendingUris, setPendingUris] = useState<string[]>([]);
   const [takenAt, setTakenAt] = useState(todayIST());
   const [showDate, setShowDate] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [uploadUi, setUploadUi] = useState<UploadProgressInfo>(EMPTY_UPLOAD);
+
+  useEffect(() => {
+    if (!viewer) {
+      setShowZoomHint(true);
+      return;
+    }
+    setShowZoomHint(true);
+    const t = setTimeout(() => setShowZoomHint(false), 4000);
+    return () => clearTimeout(t);
+  }, [viewer]);
 
   const { data: photos = [], isLoading } = useQuery({
     queryKey: ['member-photos', member.id],
@@ -66,29 +96,163 @@ export function PhotosTab({ member }: Props) {
     return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0]));
   }, [photos]);
 
+  // Same visual order as the grid (newest month first)
+  const galleryPhotos = useMemo(
+    () => grouped.flatMap(([, items]) => items),
+    [grouped]
+  );
+
+  const viewerIndex = viewer
+    ? Math.max(
+        0,
+        galleryPhotos.findIndex((p) => p.id === viewer.id)
+      )
+    : 0;
+
+  const galleryItems = useMemo(
+    () =>
+      galleryPhotos.map((p) => ({
+        id: p.id,
+        uri: cloudinaryLarge(p.cloudinary_public_id),
+      })),
+    [galleryPhotos]
+  );
+
+  function onViewerIndexChange(nextIndex: number) {
+    const next = galleryPhotos[nextIndex];
+    if (next) setViewer(next);
+  }
+
   async function startAdd(source: 'camera' | 'gallery') {
-    const uri = await pickTransformationSource(source);
+    if (source === 'gallery') {
+      const uris = await pickTransformationGallery();
+      if (!uris.length) return;
+      setTakenAt(todayIST());
+      setPendingUris(uris);
+      return;
+    }
+
+    const uri = await captureTransformationPhoto();
     if (!uri) return;
     setTakenAt(todayIST());
-    setPendingUri(uri);
+    setPendingUris([uri]);
+  }
+
+  function removePending(uri: string) {
+    setPendingUris((prev) => prev.filter((u) => u !== uri));
+  }
+
+  function cancelUpload() {
+    abortRef.current?.abort();
   }
 
   async function confirmAdd() {
-    if (!pendingUri) return;
+    if (!pendingUris.length || saving) return;
+
+    const uris = [...pendingUris];
+    const date = takenAt;
+    setPendingUris([]);
     setSaving(true);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setUploadUi({
+      visible: true,
+      current: 1,
+      total: uris.length,
+      overallPercent: 0,
+      filePercent: 0,
+      speedBps: 0,
+      loadedBytes: 0,
+      totalBytes: 0,
+    });
+
+    let uploaded = 0;
+    let sessionBytes = 0;
+    const sessionStart = Date.now();
+    let lastTickLoaded = 0;
+    let lastTickAt = sessionStart;
+
     try {
-      await addTransformationPhoto({
-        memberId: member.id,
-        localUri: pendingUri,
-        takenAt,
-      });
-      setPendingUri(null);
+      for (let i = 0; i < uris.length; i++) {
+        if (controller.signal.aborted) throw new UploadAbortedError();
+
+        let fileLastLoaded = 0;
+
+        await addTransformationPhoto({
+          memberId: member.id,
+          localUri: uris[i],
+          takenAt: date,
+          upload: {
+            signal: controller.signal,
+            onProgress: ({ loaded, total }) => {
+              const delta = Math.max(0, loaded - fileLastLoaded);
+              fileLastLoaded = loaded;
+              sessionBytes += delta;
+
+              const now = Date.now();
+              const dt = Math.max(0.05, (now - lastTickAt) / 1000);
+              const instant = Math.max(0, (sessionBytes - lastTickLoaded) / dt);
+              const elapsed = Math.max(0.2, (now - sessionStart) / 1000);
+              const average = sessionBytes / elapsed;
+              const speedBps = instant > 0 ? instant * 0.35 + average * 0.65 : average;
+
+              lastTickLoaded = sessionBytes;
+              lastTickAt = now;
+
+              const filePercent = total > 0 ? (loaded / total) * 100 : 0;
+              const overallPercent = ((i + (total > 0 ? loaded / total : 0)) / uris.length) * 100;
+
+              setUploadUi({
+                visible: true,
+                current: i + 1,
+                total: uris.length,
+                overallPercent,
+                filePercent,
+                speedBps,
+                loadedBytes: sessionBytes,
+                totalBytes: total > 0 ? sessionBytes - loaded + total + (uris.length - 1 - i) * total : 0,
+              });
+            },
+          },
+        });
+
+        uploaded += 1;
+        setUploadUi((prev) => ({
+          ...prev,
+          current: Math.min(i + 2, uris.length),
+          overallPercent: ((i + 1) / uris.length) * 100,
+          filePercent: 100,
+        }));
+      }
+
       await queryClient.invalidateQueries({ queryKey: ['member-photos', member.id] });
-      showToast('Photo added');
+      showToast(uploaded === 1 ? 'Photo added' : `${uploaded} photos added`);
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Upload failed');
+      await queryClient.invalidateQueries({ queryKey: ['member-photos', member.id] });
+      const cancelled = e instanceof UploadAbortedError || (e instanceof Error && e.name === 'AbortError');
+
+      if (cancelled) {
+        showToast(
+          uploaded > 0
+            ? `Cancelled · ${uploaded} photo${uploaded === 1 ? '' : 's'} saved`
+            : 'Upload cancelled'
+        );
+      } else {
+        const remaining = uris.length - uploaded;
+        showToast(
+          e instanceof Error
+            ? uploaded > 0
+              ? `${uploaded} uploaded, ${remaining} failed: ${e.message}`
+              : e.message
+            : 'Upload failed'
+        );
+      }
     } finally {
+      abortRef.current = null;
       setSaving(false);
+      setUploadUi(EMPTY_UPLOAD);
     }
   }
 
@@ -100,8 +264,10 @@ export function PhotosTab({ member }: Props) {
         style: 'destructive',
         onPress: async () => {
           try {
+            const idx = galleryPhotos.findIndex((p) => p.id === photo.id);
+            const next = galleryPhotos[idx + 1] ?? galleryPhotos[idx - 1] ?? null;
             await deleteTransformationPhoto(photo);
-            setViewer(null);
+            setViewer(next);
             await queryClient.invalidateQueries({ queryKey: ['member-photos', member.id] });
             showToast('Photo deleted');
           } catch (e) {
@@ -228,50 +394,162 @@ export function PhotosTab({ member }: Props) {
         </>
       )}
 
-      <Modal visible={!!viewer} transparent animationType="fade" onRequestClose={() => setViewer(null)}>
-        <View className="flex-1 bg-black/95">
-          <View className="flex-row items-center justify-between px-4 pb-2 pt-14">
-            <Pressable onPress={() => setViewer(null)} className="h-10 w-10 items-center justify-center">
-              <Ionicons name="close" size={24} color="#FFF" />
+      <Modal
+        visible={!!viewer}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setViewer(null)}
+      >
+        <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#000000' }}>
+          <View
+            style={{
+              paddingTop: insets.top + 8,
+              paddingHorizontal: 12,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              zIndex: 2,
+            }}
+          >
+            <Pressable
+              onPress={() => setViewer(null)}
+              style={{
+                height: 40,
+                width: 40,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: 20,
+                backgroundColor: 'rgba(255,255,255,0.12)',
+              }}
+            >
+              <Ionicons name="close" size={22} color="#FFF" />
             </Pressable>
+
+            {galleryPhotos.length > 0 ? (
+              <Text
+                style={{
+                  fontFamily: 'Poppins_500Medium',
+                  fontSize: 13,
+                  color: 'rgba(255,255,255,0.7)',
+                }}
+              >
+                {viewerIndex + 1} / {galleryPhotos.length}
+              </Text>
+            ) : (
+              <View style={{ width: 40 }} />
+            )}
+
             <Pressable
               onPress={() => viewer && confirmDelete(viewer)}
-              className="h-10 w-10 items-center justify-center"
+              style={{
+                height: 40,
+                width: 40,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: 20,
+                backgroundColor: 'rgba(255,255,255,0.12)',
+              }}
             >
-              <Ionicons name="trash" size={22} color="#E0301E" />
+              <Ionicons name="trash" size={20} color="#E0301E" />
             </Pressable>
           </View>
-          {viewer ? (
-            <Image
-              source={{ uri: cloudinaryLarge(viewer.cloudinary_public_id) }}
-              style={{ flex: 1, marginHorizontal: 12, marginBottom: 40 }}
-              contentFit="contain"
-            />
+
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+            {viewer && galleryItems.length > 0 ? (
+              <ZoomableImage
+                items={galleryItems}
+                index={viewerIndex}
+                onIndexChange={onViewerIndexChange}
+                width={SCREEN_W}
+                height={VIEWER_IMAGE_H}
+              />
+            ) : null}
+          </View>
+
+          {viewer && showZoomHint ? (
+            <Text
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: insets.bottom + 12,
+                textAlign: 'center',
+                color: 'rgba(255,255,255,0.45)',
+                fontFamily: 'Poppins_400Regular',
+                fontSize: 11,
+              }}
+            >
+              Swipe for more · pinch to zoom
+            </Text>
           ) : null}
-        </View>
+        </GestureHandlerRootView>
       </Modal>
 
-      <Modal visible={!!pendingUri} transparent animationType="slide" onRequestClose={() => setPendingUri(null)}>
+      <UploadProgressDialog progress={uploadUi} onCancel={cancelUpload} />
+
+      <Modal
+        visible={pendingUris.length > 0 && !saving}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setPendingUris([])}
+      >
         <View className="flex-1 justify-end bg-black/60">
           <View className="rounded-t-3xl bg-white px-5 pb-8 pt-4 dark:bg-dark-card">
-            <Text className="mb-3 text-lg text-app-text dark:text-white" style={{ fontFamily: 'Poppins_700Bold' }}>
-              Confirm photo
+            <Text
+              className="mb-3 text-lg text-app-text dark:text-white"
+              style={{ fontFamily: 'Poppins_700Bold' }}
+            >
+              {pendingUris.length === 1
+                ? 'Confirm photo'
+                : `Confirm ${pendingUris.length} photos`}
             </Text>
-            {pendingUri ? (
+
+            {pendingUris.length === 1 ? (
               <Image
-                source={{ uri: pendingUri }}
+                source={{ uri: pendingUris[0] }}
                 style={{ width: '100%', height: 220, borderRadius: 16, marginBottom: 12 }}
                 contentFit="cover"
               />
-            ) : null}
-            <Text className="mb-2 text-sm text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_500Medium' }}>
+            ) : (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 10, paddingBottom: 12 }}
+              >
+                {pendingUris.map((uri) => (
+                  <View key={uri} style={{ width: 120 }}>
+                    <Image
+                      source={{ uri }}
+                      style={{ width: 120, height: 120, borderRadius: 14 }}
+                      contentFit="cover"
+                    />
+                    <Pressable
+                      onPress={() => removePending(uri)}
+                      className="absolute right-1 top-1 h-7 w-7 items-center justify-center rounded-full bg-black/70"
+                    >
+                      <Ionicons name="close" size={14} color="#FFF" />
+                    </Pressable>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+
+            <Text
+              className="mb-2 text-sm text-app-muted dark:text-dark-muted"
+              style={{ fontFamily: 'Poppins_500Medium' }}
+            >
               Taken on
             </Text>
             <Pressable
               className="mb-4 flex-row items-center justify-between rounded-2xl bg-app-chip px-4 py-3 dark:bg-dark-elevated"
               onPress={() => setShowDate(true)}
             >
-              <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
+              <Text
+                className="text-app-text dark:text-white"
+                style={{ fontFamily: 'Poppins_500Medium' }}
+              >
                 {formatDayMonth(takenAt)}
               </Text>
               <Ionicons name="calendar" size={18} color="#9CA3AF" />
@@ -290,24 +568,23 @@ export function PhotosTab({ member }: Props) {
             <View className="flex-row gap-2">
               <Pressable
                 className="flex-1 items-center rounded-full bg-app-chip py-3.5 dark:bg-dark-elevated"
-                onPress={() => setPendingUri(null)}
+                onPress={() => setPendingUris([])}
               >
-                <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
+                <Text
+                  className="text-app-text dark:text-white"
+                  style={{ fontFamily: 'Poppins_500Medium' }}
+                >
                   Cancel
                 </Text>
               </Pressable>
               <Pressable
                 className="flex-1 items-center rounded-full bg-primary py-3.5"
-                onPress={confirmAdd}
-                disabled={saving}
+                onPress={() => void confirmAdd()}
+                disabled={pendingUris.length === 0}
               >
-                {saving ? (
-                  <ActivityIndicator color="#FFF" />
-                ) : (
-                  <Text className="text-white" style={{ fontFamily: 'Poppins_600SemiBold' }}>
-                    Upload
-                  </Text>
-                )}
+                <Text className="text-white" style={{ fontFamily: 'Poppins_600SemiBold' }}>
+                  {pendingUris.length === 1 ? 'Upload' : `Upload ${pendingUris.length}`}
+                </Text>
               </Pressable>
             </View>
           </View>

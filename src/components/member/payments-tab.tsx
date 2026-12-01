@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Text, View, Pressable } from 'react-native';
 
 import { MemberAvatar } from '@/components/members/member-avatar';
 import { formatDayMonth } from '@/lib/ist';

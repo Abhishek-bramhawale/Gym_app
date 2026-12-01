@@ -1,4 +1,4 @@
-import { Dimensions, Pressable, ScrollView, Text, View } from 'react-native';
+import { Dimensions, ScrollView, Text, View, Pressable } from 'react-native';
 
 import { DraggableBottomSheet } from '@/components/ui/draggable-bottom-sheet';
 import { useAppTheme } from '@/lib/theme-context';

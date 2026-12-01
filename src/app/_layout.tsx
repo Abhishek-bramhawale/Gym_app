@@ -9,6 +9,7 @@ import {
 } from '@expo-google-fonts/poppins';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Session } from '@supabase/supabase-js';
+import Constants from 'expo-constants';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -20,11 +21,17 @@ import { BrandedSplash } from '@/components/ui/branded-splash';
 import { ThemeProvider, useAppTheme } from '@/lib/theme-context';
 import { supabase } from '@/lib/supabase';
 
-SplashScreen.preventAutoHideAsync();
-SplashScreen.setOptions({
-  duration: 400,
-  fade: true,
+SplashScreen.preventAutoHideAsync().catch(() => {
+  // Expo Go / already-prevented — safe to ignore
 });
+
+// Fade options are unsupported in Expo Go; only apply in native builds.
+if (Constants.executionEnvironment !== 'storeClient') {
+  SplashScreen.setOptions({
+    duration: 400,
+    fade: true,
+  });
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -104,6 +111,7 @@ function RootNavigator() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="index" />
             <Stack.Screen name="add-member" />
+            <Stack.Screen name="edit-member" />
             <Stack.Screen name="add-payment" />
             <Stack.Screen name="member/[id]" />
             <Stack.Screen name="receipt/[id]" />

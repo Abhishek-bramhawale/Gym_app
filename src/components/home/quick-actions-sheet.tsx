@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View, Pressable } from 'react-native';
 
 import { DraggableBottomSheet } from '@/components/ui/draggable-bottom-sheet';
 import { useAppTheme } from '@/lib/theme-context';

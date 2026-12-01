@@ -1,4 +1,8 @@
-import { deleteFromCloudinary, uploadToCloudinary } from '@/lib/cloudinary';
+import {
+  deleteFromCloudinary,
+  uploadToCloudinary,
+  type UploadOptions,
+} from '@/lib/cloudinary';
 import { supabase } from '@/lib/supabase';
 
 export type TransformationPhoto = {
@@ -25,8 +29,9 @@ export async function addTransformationPhoto(input: {
   memberId: string;
   localUri: string;
   takenAt: string;
+  upload?: UploadOptions;
 }): Promise<TransformationPhoto> {
-  const uploaded = await uploadToCloudinary(input.localUri);
+  const uploaded = await uploadToCloudinary(input.localUri, undefined, input.upload);
   const { data, error } = await supabase
     .from('transformation_photos')
     .insert({

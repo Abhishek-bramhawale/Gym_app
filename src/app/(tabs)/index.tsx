@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, RefreshControl, ScrollView, Text, View, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ProgressRing } from '@/components/home/progress-ring';
@@ -61,10 +62,26 @@ export default function HomeScreen() {
   const greeting = greetingIST();
   const showSun = greeting !== 'Good evening';
 
-  const { data, isLoading, error, refetch, isRefetching } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['dashboard-stats'],
     queryFn: fetchDashboardStats,
   });
+  const [refreshing, setRefreshing] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      void refetch();
+    }, [refetch])
+  );
+
+  async function onRefresh() {
+    setRefreshing(true);
+    try {
+      await refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   function goMembers(status?: 'all' | 'active' | 'expired' | 'expiring') {
     if (!status || status === 'all') {
@@ -84,6 +101,14 @@ export default function HomeScreen() {
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120 }}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void onRefresh()}
+            tintColor="#E0301E"
+            colors={['#E0301E']}
+          />
+        }
       >
         <AppHeader badgeCount={data?.expireToday ?? 0} />
 
@@ -283,11 +308,6 @@ export default function HomeScreen() {
               ))
             )}
 
-            {isRefetching ? (
-              <View className="mt-4">
-                <ActivityIndicator color="#E0301E" />
-              </View>
-            ) : null}
           </>
         ) : null}
       </ScrollView>

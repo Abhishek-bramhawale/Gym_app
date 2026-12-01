@@ -116,6 +116,7 @@ function RootNavigator() {
             <Stack.Screen name="member/[id]" />
             <Stack.Screen name="receipt/[id]" />
             <Stack.Screen name="appearance" />
+            <Stack.Screen name="notifications" />
             <Stack.Screen name="notification-settings" />
             <Stack.Screen name="backup-export" />
             <Stack.Screen name="whatsapp-templates" />

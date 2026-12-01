@@ -1,15 +1,30 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
+import { useRouter } from 'expo-router';
+import { useEffect } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { ensureNotificationsRealtime } from '@/lib/notifications-realtime';
+import { fetchUnreadCount, notificationKeys } from '@/lib/queries/notifications';
 import { useAppTheme } from '@/lib/theme-context';
 
-type Props = {
-  badgeCount?: number;
-};
-
-export function AppHeader({ badgeCount = 0 }: Props) {
+export function AppHeader() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const { colors, isDark, toggleTheme } = useAppTheme();
+
+  const { data: unread = 0 } = useQuery({
+    queryKey: notificationKeys.unreadCount,
+    queryFn: fetchUnreadCount,
+    staleTime: 30_000,
+  });
+
+  useEffect(() => {
+    ensureNotificationsRealtime(queryClient);
+  }, [queryClient]);
+
+  const badgeLabel = unread > 99 ? '99+' : String(unread);
 
   return (
     <View className="mb-3 flex-row items-center justify-between">
@@ -41,12 +56,17 @@ export function AppHeader({ badgeCount = 0 }: Props) {
           <Ionicons name={isDark ? 'sunny-outline' : 'moon-outline'} size={20} color={colors.text} />
         </Pressable>
 
-        <View
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'
+          }
           className="relative h-10 w-10 items-center justify-center rounded-full"
           style={{ backgroundColor: colors.elevated }}
+          onPress={() => router.push('/notifications')}
         >
           <Ionicons name="notifications-outline" size={20} color={colors.text} />
-          {badgeCount > 0 ? (
+          {unread > 0 ? (
             <View
               className="absolute -right-0.5 -top-0.5 h-5 min-w-5 items-center justify-center rounded-full px-1"
               style={{ backgroundColor: colors.primary }}
@@ -54,11 +74,11 @@ export function AppHeader({ badgeCount = 0 }: Props) {
               <Text
                 style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 10, color: '#FFFFFF' }}
               >
-                {badgeCount}
+                {badgeLabel}
               </Text>
             </View>
           ) : null}
-        </View>
+        </Pressable>
 
         <Image
           source={require('@/assets/images/owner-avatar.jpg')}

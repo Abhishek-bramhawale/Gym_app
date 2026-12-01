@@ -1,0 +1,462 @@
+import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers':
+    'authorization, x-client-info, apikey, content-type, x-cron-secret',
+};
+
+type NotificationType =
+  | 'expiring_today'
+  | 'expiring_3d'
+  | 'expiring_7d'
+  | 'expired'
+  | 'due_payment'
+  | 'birthday';
+
+type NotificationPrefs = {
+  expiring_today?: boolean;
+  expiring_3_days?: boolean;
+  expiring_7_days?: boolean;
+  expired_not_renewed?: boolean;
+  payment_due?: boolean;
+  member_birthday?: boolean;
+  new_member?: boolean;
+};
+
+type MemberRow = {
+  id: string;
+  full_name: string;
+  dob: string | null;
+};
+
+type PaymentRow = {
+  id: string;
+  member_id: string;
+  end_date: string | null;
+  due_amount: number | null;
+  amount_paid: number | null;
+  final_amount: number | null;
+  created_at: string;
+};
+
+const DEFAULT_PREFS: Required<
+  Pick<
+    NotificationPrefs,
+    | 'expiring_today'
+    | 'expiring_3_days'
+    | 'expiring_7_days'
+    | 'expired_not_renewed'
+    | 'payment_due'
+    | 'member_birthday'
+  >
+> = {
+  expiring_today: true,
+  expiring_3_days: true,
+  expiring_7_days: true,
+  expired_not_renewed: true,
+  payment_due: true,
+  member_birthday: true,
+};
+
+function todayIST(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
+function addDaysISO(isoDate: string, days: number): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+function daysBetween(fromISO: string, toISO: string): number {
+  const a = Date.parse(`${fromISO}T00:00:00Z`);
+  const b = Date.parse(`${toISO}T00:00:00Z`);
+  return Math.round((b - a) / 86_400_000);
+}
+
+/** Inclusive IST day bounds as UTC ISO strings for created_at filtering */
+function istDayBounds(isoDate: string): { startUtc: string; endUtc: string } {
+  // Asia/Kolkata is UTC+05:30 year-round
+  const startUtc = new Date(`${isoDate}T00:00:00+05:30`).toISOString();
+  const endUtc = new Date(`${addDaysISO(isoDate, 1)}T00:00:00+05:30`).toISOString();
+  return { startUtc, endUtc };
+}
+
+function formatINR(n: number) {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0,
+  }).format(n);
+}
+
+function monthDay(isoDate: string): string {
+  return isoDate.slice(5, 10); // MM-DD
+}
+
+function latestPaymentByMember(payments: PaymentRow[]): Map<string, PaymentRow> {
+  const map = new Map<string, PaymentRow>();
+  for (const p of payments) {
+    const prev = map.get(p.member_id);
+    if (!prev) {
+      map.set(p.member_id, p);
+      continue;
+    }
+    // Prefer farthest end_date among plan payments; fall back to created_at
+    if (p.end_date && prev.end_date) {
+      if (p.end_date > prev.end_date) map.set(p.member_id, p);
+      else if (p.end_date === prev.end_date && p.created_at > prev.created_at) {
+        map.set(p.member_id, p);
+      }
+    } else if (p.end_date && !prev.end_date) {
+      map.set(p.member_id, p);
+    } else if (!p.end_date && !prev.end_date && p.created_at > prev.created_at) {
+      map.set(p.member_id, p);
+    }
+  }
+  return map;
+}
+
+function latestAnyPaymentByMember(payments: PaymentRow[]): Map<string, PaymentRow> {
+  const map = new Map<string, PaymentRow>();
+  for (const p of payments) {
+    const prev = map.get(p.member_id);
+    if (!prev || p.created_at > prev.created_at) map.set(p.member_id, p);
+  }
+  return map;
+}
+
+async function alreadyExistsToday(
+  supabase: SupabaseClient,
+  type: NotificationType,
+  memberId: string,
+  today: string
+): Promise<boolean> {
+  const { startUtc, endUtc } = istDayBounds(today);
+  const { data, error } = await supabase
+    .from('notifications')
+    .select('id')
+    .eq('type', type)
+    .eq('member_id', memberId)
+    .gte('created_at', startUtc)
+    .lt('created_at', endUtc)
+    .limit(1);
+  if (error) {
+    console.error('dedupe check failed', type, memberId, error.message);
+    return true; // fail closed — avoid duplicate spam on error
+  }
+  return (data?.length ?? 0) > 0;
+}
+
+async function insertNotification(
+  supabase: SupabaseClient,
+  row: {
+    type: NotificationType;
+    member_id: string;
+    title: string;
+    body: string;
+  },
+  today: string
+): Promise<boolean> {
+  if (await alreadyExistsToday(supabase, row.type, row.member_id, today)) return false;
+  const { error } = await supabase.from('notifications').insert({
+    type: row.type,
+    member_id: row.member_id,
+    title: row.title,
+    body: row.body,
+    is_read: false,
+  });
+  if (error) {
+    console.error('insert notification failed', row.type, row.member_id, error.message);
+    return false;
+  }
+  return true;
+}
+
+/** Decode JWT payload.role without verifying signature (key is from trusted env). */
+function jwtRoleClaim(jwt: string): string | null {
+  try {
+    const parts = jwt.split('.');
+    if (parts.length < 2) return null;
+    const payload = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = payload + '='.repeat((4 - (payload.length % 4)) % 4);
+    const json = JSON.parse(atob(padded)) as { role?: string };
+    return typeof json.role === 'string' ? json.role : null;
+  } catch {
+    return null;
+  }
+}
+
+function authorizeCron(req: Request): { ok: true } | { ok: false; error: string } {
+  const cronSecret = Deno.env.get('CRON_SECRET') ?? '';
+  if (!cronSecret) {
+    return { ok: false, error: 'Server misconfigured: CRON_SECRET is not set' };
+  }
+
+  const provided = req.headers.get('X-Cron-Secret') ?? '';
+  if (!provided) {
+    return { ok: false, error: 'Missing X-Cron-Secret header' };
+  }
+  if (provided !== cronSecret) {
+    return { ok: false, error: 'Invalid X-Cron-Secret' };
+  }
+  return { ok: true };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders });
+  }
+
+  const auth = authorizeCron(req);
+  if (!auth.ok) {
+    return new Response(JSON.stringify({ error: auth.error }), {
+      status: 401,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+
+  try {
+    const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
+    // Built-in Edge Function secret — bypasses RLS (required for cron; no user session).
+    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+    const anonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
+
+    if (!supabaseUrl || !serviceKey) {
+      throw new Error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY');
+    }
+    if (anonKey && serviceKey === anonKey) {
+      throw new Error(
+        'SUPABASE_SERVICE_ROLE_KEY incorrectly matches SUPABASE_ANON_KEY — cron must use service_role'
+      );
+    }
+
+    // Confirm JWT role claim is service_role (avoids silent anon / authenticated misuse)
+    const roleClaim = jwtRoleClaim(serviceKey);
+    if (roleClaim && roleClaim !== 'service_role') {
+      throw new Error(
+        `SUPABASE_SERVICE_ROLE_KEY has role="${roleClaim}", expected "service_role"`
+      );
+    }
+
+    const supabase = createClient(supabaseUrl, serviceKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+      },
+      global: {
+        headers: {
+          // Force service_role on every PostgREST call (do not inherit request Authorization)
+          Authorization: `Bearer ${serviceKey}`,
+          apikey: serviceKey,
+        },
+      },
+    });
+    const today = todayIST();
+    const yesterday = addDaysISO(today, -1);
+    const todayMd = monthDay(today);
+
+    // --- Prefs ---
+    const { data: settingsRows } = await supabase
+      .from('gym_settings')
+      .select('notification_preferences')
+      .limit(1);
+    const prefs: NotificationPrefs = {
+      ...DEFAULT_PREFS,
+      ...((settingsRows?.[0]?.notification_preferences as NotificationPrefs | null) ?? {}),
+    };
+
+    // --- Load members + payments ---
+    const [{ data: members, error: membersError }, { data: payments, error: paymentsError }] =
+      await Promise.all([
+        supabase.from('members').select('id, full_name, dob'),
+        supabase
+          .from('payments')
+          .select('id, member_id, end_date, due_amount, amount_paid, final_amount, created_at'),
+      ]);
+
+    if (membersError) throw membersError;
+    if (paymentsError) throw paymentsError;
+
+    const memberList = (members ?? []) as MemberRow[];
+    const paymentList = (payments ?? []) as PaymentRow[];
+    const membersById = new Map(memberList.map((m) => [m.id, m]));
+    const latestPlan = latestPaymentByMember(paymentList.filter((p) => !!p.end_date));
+    const latestAny = latestAnyPaymentByMember(paymentList);
+
+    const inserted: Record<string, number> = {
+      expiring_today: 0,
+      expiring_3d: 0,
+      expiring_7d: 0,
+      expired: 0,
+      due_payment: 0,
+      birthday: 0,
+    };
+
+    // --- Expiry + expired events ---
+    for (const [memberId, payment] of latestPlan) {
+      const member = membersById.get(memberId);
+      if (!member || !payment.end_date) continue;
+      const name = member.full_name;
+      const days = daysBetween(today, payment.end_date);
+
+      if (prefs.expiring_today && days === 0) {
+        const ok = await insertNotification(
+          supabase,
+          {
+            type: 'expiring_today',
+            member_id: memberId,
+            title: 'Expires today',
+            body: `${name}'s membership ends today`,
+          },
+          today
+        );
+        if (ok) inserted.expiring_today += 1;
+      }
+
+      if (prefs.expiring_3_days && days === 3) {
+        const ok = await insertNotification(
+          supabase,
+          {
+            type: 'expiring_3d',
+            member_id: memberId,
+            title: 'Expiring in 3 days',
+            body: `${name}'s membership ends in 3 days`,
+          },
+          today
+        );
+        if (ok) inserted.expiring_3d += 1;
+      }
+
+      if (prefs.expiring_7_days && days === 7) {
+        const ok = await insertNotification(
+          supabase,
+          {
+            type: 'expiring_7d',
+            member_id: memberId,
+            title: 'Expiring in 7 days',
+            body: `${name}'s membership ends in 7 days`,
+          },
+          today
+        );
+        if (ok) inserted.expiring_7d += 1;
+      }
+
+      // First day after expiry only
+      if (prefs.expired_not_renewed && payment.end_date === yesterday) {
+        const ok = await insertNotification(
+          supabase,
+          {
+            type: 'expired',
+            member_id: memberId,
+            title: 'Membership expired',
+            body: `${name}'s membership expired yesterday and has not been renewed`,
+          },
+          today
+        );
+        if (ok) inserted.expired += 1;
+      }
+    }
+
+    // --- Due payments ---
+    if (prefs.payment_due) {
+      for (const [memberId, payment] of latestAny) {
+        const due = Number(payment.due_amount ?? 0);
+        if (due <= 0) continue;
+        const member = membersById.get(memberId);
+        if (!member) continue;
+        const ok = await insertNotification(
+          supabase,
+          {
+            type: 'due_payment',
+            member_id: memberId,
+            title: 'Payment due',
+            body: `${member.full_name} has ${formatINR(due)} outstanding`,
+          },
+          today
+        );
+        if (ok) inserted.due_payment += 1;
+      }
+    }
+
+    // --- Birthdays ---
+    if (prefs.member_birthday) {
+      for (const member of memberList) {
+        if (!member.dob) continue;
+        if (monthDay(member.dob) !== todayMd) continue;
+        const ok = await insertNotification(
+          supabase,
+          {
+            type: 'birthday',
+            member_id: member.id,
+            title: 'Birthday today',
+            body: `Wish ${member.full_name} a happy birthday`,
+          },
+          today
+        );
+        if (ok) inserted.birthday += 1;
+      }
+    }
+
+    // --- Expo push (stub) ---
+    // No owner device-token store yet. When added, send Expo push for each inserted row here.
+
+    // --- reminders_log / WhatsApp (stub) ---
+    // WhatsApp reminder send path not built yet. When added, write reminders_log entries here.
+
+    // --- Cleanup: delete read notifications older than 60 days ---
+    const cutoff = new Date(Date.now() - 60 * 86_400_000).toISOString();
+    const { error: cleanupError, count: cleaned } = await supabase
+      .from('notifications')
+      .delete({ count: 'exact' })
+      .eq('is_read', true)
+      .lt('created_at', cutoff);
+
+    if (cleanupError) {
+      console.error('cleanup failed', cleanupError.message);
+    }
+
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        today,
+        inserted,
+        cleaned: cleaned ?? 0,
+      }),
+      {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      }
+    );
+  } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : error && typeof error === 'object' && 'message' in error
+          ? String((error as { message: unknown }).message)
+          : (() => {
+              try {
+                return JSON.stringify(error);
+              } catch {
+                return String(error);
+              }
+            })();
+    console.error(
+      'daily-reminders failed:',
+      error instanceof Error ? error.message : message
+    );
+    console.error('stack:', error instanceof Error ? error.stack : 'no stack');
+    if (error && typeof error === 'object' && !(error instanceof Error)) {
+      console.error('error object:', message);
+    }
+    return new Response(JSON.stringify({ error: message }), {
+      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+});

@@ -110,7 +110,7 @@ export default function HomeScreen() {
           />
         }
       >
-        <AppHeader badgeCount={data?.expireToday ?? 0} />
+        <AppHeader />
 
         <View
           className="mb-3 flex-row items-center gap-3 rounded-3xl px-3 py-3"

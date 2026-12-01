@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -21,6 +22,8 @@ import { AppHeader } from '@/components/ui/app-header';
 import { fetchEnrichedMembers } from '@/lib/queries/gym-data';
 import { useAppTheme } from '@/lib/theme-context';
 import type { MemberWithMembership } from '@/types/members';
+
+const STATUS_FILTERS = new Set(['active', 'expired', 'expiring']);
 
 const QUICK_CHIPS = [
   { key: 'all', label: 'All' },
@@ -74,12 +77,28 @@ function applyFilters(
 }
 
 export default function MembersScreen() {
-  const { isDark } = useAppTheme();
+  const { colors } = useAppTheme();
+  const params = useLocalSearchParams<{ status?: string | string[] }>();
   const [search, setSearch] = useState('');
   const [quickChip, setQuickChip] = useState<string>('all');
   const [draftFilters, setDraftFilters] = useState<MemberFilters>(DEFAULT_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState<MemberFilters>(DEFAULT_FILTERS);
   const [sheetOpen, setSheetOpen] = useState(false);
+
+  const statusParam = Array.isArray(params.status) ? params.status[0] : params.status;
+
+  useEffect(() => {
+    if (!statusParam || !STATUS_FILTERS.has(statusParam)) return;
+    setQuickChip(statusParam);
+    setAppliedFilters((prev) => ({
+      ...prev,
+      status: statusParam as MemberFilters['status'],
+    }));
+    setDraftFilters((prev) => ({
+      ...prev,
+      status: statusParam as MemberFilters['status'],
+    }));
+  }, [statusParam]);
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['members-enriched'],
@@ -92,44 +111,49 @@ export default function MembersScreen() {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-app-bg dark:bg-dark-bg" edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <View className="px-4 pb-2">
         <AppHeader />
         <View className="mb-3 flex-row items-end gap-2">
-          <Text
-            className="text-3xl text-app-text dark:text-white"
-            style={{ fontFamily: 'Poppins_700Bold' }}
-          >
+          <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 30, color: colors.text }}>
             Members
           </Text>
           <Text
-            className="mb-1 text-base text-app-muted dark:text-dark-muted"
-            style={{ fontFamily: 'Poppins_500Medium' }}
+            style={{
+              fontFamily: 'Poppins_500Medium',
+              fontSize: 16,
+              color: colors.muted,
+              marginBottom: 4,
+            }}
           >
             {data?.length ?? 0}
           </Text>
         </View>
 
         <View className="mb-3 flex-row items-center gap-2">
-          <View className="h-12 flex-1 flex-row items-center rounded-2xl bg-white px-3 dark:bg-dark-card">
-            <Ionicons name="search" size={18} color={isDark ? '#9CA3AF' : '#6B7280'} />
+          <View
+            className="h-12 flex-1 flex-row items-center rounded-2xl px-3"
+            style={{ backgroundColor: colors.card }}
+          >
+            <Ionicons name="search" size={18} color={colors.muted} />
             <TextInput
-              className="ml-2 flex-1 text-sm text-app-text dark:text-white"
-              style={{ fontFamily: 'Poppins_400Regular' }}
+              className="ml-2 flex-1 text-sm"
+              style={{ fontFamily: 'Poppins_400Regular', color: colors.text }}
               placeholder="Search by name or phone"
-              placeholderTextColor={isDark ? '#9CA3AF' : '#9CA3AF'}
+              placeholderTextColor={colors.muted}
               value={search}
               onChangeText={setSearch}
             />
           </View>
           <Pressable
-            className="h-12 w-12 items-center justify-center rounded-2xl bg-white dark:bg-dark-card"
+            className="h-12 w-12 items-center justify-center rounded-2xl"
+            style={{ backgroundColor: colors.card }}
             onPress={() => {
               setDraftFilters(appliedFilters);
               setSheetOpen(true);
             }}
           >
-            <Ionicons name="options-outline" size={20} color={isDark ? '#FFFFFF' : '#1A1A1A'} />
+            <Ionicons name="options-outline" size={20} color={colors.text} />
           </Pressable>
         </View>
 
@@ -143,14 +167,24 @@ export default function MembersScreen() {
             const selected = quickChip === item.key;
             return (
               <Pressable
-                onPress={() => setQuickChip(item.key)}
-                className={`rounded-full px-4 py-2 ${
-                  selected ? 'bg-primary' : 'bg-white dark:bg-dark-card'
-                }`}
+                onPress={() => {
+                  setQuickChip(item.key);
+                  const status =
+                    item.key === 'active' || item.key === 'expired' || item.key === 'expiring'
+                      ? item.key
+                      : 'all';
+                  setAppliedFilters((prev) => ({ ...prev, status }));
+                  setDraftFilters((prev) => ({ ...prev, status }));
+                }}
+                className="rounded-full px-4 py-2"
+                style={{ backgroundColor: selected ? '#E0301E' : colors.card }}
               >
                 <Text
-                  className={`text-sm ${selected ? 'text-white' : 'text-app-text dark:text-white'}`}
-                  style={{ fontFamily: 'Poppins_500Medium' }}
+                  style={{
+                    fontFamily: 'Poppins_500Medium',
+                    fontSize: 14,
+                    color: selected ? '#FFFFFF' : colors.text,
+                  }}
                 >
                   {item.label}
                 </Text>
@@ -166,7 +200,7 @@ export default function MembersScreen() {
         </View>
       ) : error ? (
         <Pressable className="flex-1 items-center justify-center px-6" onPress={() => refetch()}>
-          <Text className="text-center text-primary" style={{ fontFamily: 'Poppins_500Medium' }}>
+          <Text style={{ fontFamily: 'Poppins_500Medium', color: '#E0301E', textAlign: 'center' }}>
             Couldn’t load members. Tap to retry.
           </Text>
         </Pressable>
@@ -178,8 +212,12 @@ export default function MembersScreen() {
           renderItem={({ item }) => <MemberCard member={item} />}
           ListEmptyComponent={
             <Text
-              className="mt-10 text-center text-app-muted dark:text-dark-muted"
-              style={{ fontFamily: 'Poppins_400Regular' }}
+              style={{
+                fontFamily: 'Poppins_400Regular',
+                color: colors.muted,
+                textAlign: 'center',
+                marginTop: 40,
+              }}
             >
               No members match your filters
             </Text>

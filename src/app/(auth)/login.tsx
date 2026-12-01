@@ -1,29 +1,72 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   Text,
   TextInput,
   View,
+  type TextInput as TextInputType,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { supabase } from '@/lib/supabase';
 import { useAppTheme } from '@/lib/theme-context';
 
-// Single owner account — create once in Supabase Dashboard
-// (Authentication → Users → Add user). No in-app signup.
+function toSingleLine(value: string) {
+  return value.replace(/[\r\n\u2028\u2029]+/g, '');
+}
 
 export default function LoginScreen() {
-  const { isDark } = useAppTheme();
+  const { colors } = useAppTheme();
+  const scrollRef = useRef<ScrollView>(null);
+  const passwordInputRef = useRef<TextInputType>(null);
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      setKeyboardHeight(e.endCoordinates.height);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  function scrollForEmail() {
+    // Bring password field into view while typing email.
+    requestAnimationFrame(() => {
+      scrollRef.current?.scrollTo({ y: 160, animated: true });
+    });
+  }
+
+  function scrollForPassword() {
+    // Push further so Login button clears the keyboard.
+    requestAnimationFrame(() => {
+      scrollRef.current?.scrollTo({ y: 280, animated: true });
+      setTimeout(() => {
+        scrollRef.current?.scrollToEnd({ animated: true });
+      }, 80);
+    });
+  }
 
   async function handleLogin() {
     const trimmedEmail = email.trim().toLowerCase();
@@ -49,93 +92,150 @@ export default function LoginScreen() {
     }
   }
 
-  const placeholder = isDark ? '#9CA3AF' : '#9CA3AF';
-
   return (
-    <SafeAreaView className="flex-1 bg-app-bg dark:bg-dark-bg">
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
       <KeyboardAvoidingView
-        className="flex-1"
+        style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
       >
-        <View className="flex-1 justify-center px-6">
-          <View className="mb-10 items-center">
+        <ScrollView
+          ref={scrollRef}
+          style={{ flex: 1 }}
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: keyboardHeight > 0 ? 'flex-start' : 'center',
+            paddingHorizontal: 24,
+            paddingTop: keyboardHeight > 0 ? 12 : 24,
+            paddingBottom: Math.max(keyboardHeight + 48, 40),
+          }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
+        >
+          <View className="mb-8 items-center">
             <Image
-              source={require('@/assets/images/icon.png')}
-              style={{ width: 88, height: 88, borderRadius: 22 }}
+              source={require('@/assets/images/logo.png')}
+              style={{ width: 140, height: 140, borderRadius: 70 }}
               contentFit="cover"
             />
             <Text
-              className="mt-4 text-2xl text-app-text dark:text-white"
-              style={{ fontFamily: 'Poppins_700Bold' }}
+              style={{
+                fontFamily: 'Poppins_700Bold',
+                fontSize: 26,
+                color: colors.text,
+                marginTop: 14,
+              }}
             >
               HI-FI FITNESS
             </Text>
             <Text
-              className="mt-1 text-sm text-app-muted dark:text-dark-muted"
-              style={{ fontFamily: 'Poppins_400Regular' }}
+              style={{
+                fontFamily: 'Poppins_400Regular',
+                fontSize: 14,
+                color: colors.muted,
+                marginTop: 4,
+              }}
             >
               Owner sign in
             </Text>
           </View>
 
-          <View className="rounded-[24px] bg-white p-5 shadow-sm dark:bg-dark-card">
+          <View className="rounded-[24px] p-5" style={{ backgroundColor: colors.card }}>
             <Text
-              className="mb-2 text-sm text-app-muted dark:text-dark-muted"
-              style={{ fontFamily: 'Poppins_500Medium' }}
+              style={{
+                fontFamily: 'Poppins_500Medium',
+                fontSize: 14,
+                color: colors.muted,
+                marginBottom: 8,
+              }}
             >
               Email
             </Text>
             <TextInput
-              className="mb-4 rounded-2xl bg-app-bg px-4 py-3.5 text-base text-app-text dark:bg-dark-elevated dark:text-white"
-              style={{ fontFamily: 'Poppins_400Regular' }}
+              className="mb-4 rounded-2xl px-4 py-3.5 text-base"
+              style={{
+                fontFamily: 'Poppins_400Regular',
+                backgroundColor: colors.elevated,
+                color: colors.text,
+              }}
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="email-address"
+              textContentType="emailAddress"
+              autoComplete="email"
               placeholder="owner@gym.com"
-              placeholderTextColor={placeholder}
+              placeholderTextColor={colors.muted}
               value={email}
-              onChangeText={setEmail}
+              onChangeText={(text) => setEmail(toSingleLine(text))}
               editable={!loading}
+              multiline={false}
+              numberOfLines={1}
+              scrollEnabled={false}
+              returnKeyType="next"
+              blurOnSubmit={false}
+              onFocus={scrollForEmail}
+              onSubmitEditing={() => passwordInputRef.current?.focus()}
             />
 
             <Text
-              className="mb-2 text-sm text-app-muted dark:text-dark-muted"
-              style={{ fontFamily: 'Poppins_500Medium' }}
+              style={{
+                fontFamily: 'Poppins_500Medium',
+                fontSize: 14,
+                color: colors.muted,
+                marginBottom: 8,
+              }}
             >
               Password
             </Text>
-            <View className="mb-2 flex-row items-center rounded-2xl bg-app-bg pr-2 dark:bg-dark-elevated">
+            <View
+              className="mb-2 flex-row items-center rounded-2xl pr-1"
+              style={{ backgroundColor: colors.elevated }}
+            >
               <TextInput
-                className="flex-1 px-4 py-3.5 text-base text-app-text dark:text-white"
-                style={{ fontFamily: 'Poppins_400Regular' }}
+                ref={passwordInputRef}
+                className="flex-1 px-4 py-3.5 text-base"
+                style={{ fontFamily: 'Poppins_400Regular', color: colors.text }}
                 autoCapitalize="none"
                 autoCorrect={false}
+                textContentType="password"
+                autoComplete="password"
                 secureTextEntry={!showPassword}
                 placeholder="••••••••"
-                placeholderTextColor={placeholder}
+                placeholderTextColor={colors.muted}
                 value={password}
-                onChangeText={setPassword}
+                onChangeText={(text) => setPassword(toSingleLine(text))}
                 editable={!loading}
+                multiline={false}
+                numberOfLines={1}
+                scrollEnabled={false}
+                returnKeyType="done"
+                onFocus={scrollForPassword}
                 onSubmitEditing={handleLogin}
               />
               <Pressable
-                className="px-3 py-2"
+                className="h-11 w-11 items-center justify-center"
                 onPress={() => setShowPassword((v) => !v)}
                 hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
               >
-                <Text
-                  className="text-sm text-primary"
-                  style={{ fontFamily: 'Poppins_500Medium' }}
-                >
-                  {showPassword ? 'Hide' : 'Show'}
-                </Text>
+                <Ionicons
+                  name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                  size={22}
+                  color={colors.muted}
+                />
               </Pressable>
             </View>
 
             {error ? (
               <Text
-                className="mb-3 text-sm text-primary"
-                style={{ fontFamily: 'Poppins_400Regular' }}
+                style={{
+                  fontFamily: 'Poppins_400Regular',
+                  fontSize: 14,
+                  color: '#E0301E',
+                  marginBottom: 12,
+                }}
               >
                 {error}
               </Text>
@@ -152,15 +252,14 @@ export default function LoginScreen() {
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
                 <Text
-                  className="text-base text-white"
-                  style={{ fontFamily: 'Poppins_600SemiBold' }}
+                  style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 16, color: '#FFFFFF' }}
                 >
                   Login
                 </Text>
               )}
             </Pressable>
           </View>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

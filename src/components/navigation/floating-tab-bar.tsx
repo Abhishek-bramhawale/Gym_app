@@ -40,8 +40,8 @@ const TABS = [
 ];
 
 export function FloatingTabBar({ state, emitter, navigateToTab, insets }: FloatingTabBarProps) {
-  const { isDark } = useAppTheme();
-  const inactive = isDark ? '#9CA3AF' : '#6B7280';
+  const { colors } = useAppTheme();
+  const inactive = colors.muted;
   const quickOpen = useUiStore((s) => s.quickActionsOpen);
   const toggleQuick = useUiStore((s) => s.toggleQuickActions);
 
@@ -84,7 +84,10 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
       className="absolute bottom-0 left-0 right-0 px-4"
     >
       <View className="h-[72px] justify-end">
-        <View className="h-[64px] flex-row items-center rounded-[28px] bg-white dark:bg-dark-card">
+        <View
+          className="h-[64px] flex-row items-center rounded-[28px]"
+          style={{ backgroundColor: colors.card }}
+        >
           {left.map((tab) => (
             <TabItem key={tab.name} {...tab} />
           ))}

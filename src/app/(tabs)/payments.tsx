@@ -1,19 +1,24 @@
 import { Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useAppTheme } from '@/lib/theme-context';
+
 export default function PaymentsScreen() {
+  const { colors } = useAppTheme();
+
   return (
-    <SafeAreaView className="flex-1 bg-app-bg dark:bg-dark-bg">
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
       <View className="flex-1 items-center justify-center px-6">
-        <Text
-          className="text-xl text-app-text dark:text-white"
-          style={{ fontFamily: 'Poppins_700Bold' }}
-        >
+        <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 20, color: colors.text }}>
           Payments
         </Text>
         <Text
-          className="mt-2 text-center text-app-muted dark:text-dark-muted"
-          style={{ fontFamily: 'Poppins_400Regular' }}
+          style={{
+            fontFamily: 'Poppins_400Regular',
+            color: colors.muted,
+            textAlign: 'center',
+            marginTop: 8,
+          }}
         >
           Coming next
         </Text>

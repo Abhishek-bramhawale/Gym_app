@@ -9,15 +9,19 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Appearance, Platform, useColorScheme as useSystemColorScheme } from 'react-native';
+import { Platform, View } from 'react-native';
 
-export type ThemeMode = 'light' | 'dark';
+import { colors, type ThemeMode } from '@/lib/theme-colors';
 
-const THEME_KEY = 'hifi-theme';
+export type { ThemeMode };
+
+// v2: NativeWind dark: classes never applied the old toggle; reset stored preference.
+const THEME_KEY = 'hifi-theme-v2';
 
 type ThemeContextValue = {
   theme: ThemeMode;
   isDark: boolean;
+  colors: ReturnType<typeof colors>;
   setTheme: (mode: ThemeMode) => void;
   toggleTheme: () => void;
 };
@@ -50,10 +54,12 @@ async function writeStoredTheme(mode: ThemeMode) {
 }
 
 function applyNativeWindScheme(mode: ThemeMode) {
+  // NativeWind's colorScheme.set often no-ops the observable outside test env.
+  // Still call it for web/class sync; screens also use context-driven colors.
   try {
     nwColorScheme.set(mode);
   } catch {
-    // NativeWind may throw if flag not ready; dark: classes still work via className
+    // ignore
   }
 
   if (Platform.OS === 'web' && typeof document !== 'undefined') {
@@ -62,8 +68,8 @@ function applyNativeWindScheme(mode: ThemeMode) {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const systemScheme = useSystemColorScheme();
-  const [theme, setThemeState] = useState<ThemeMode>(systemScheme === 'dark' ? 'dark' : 'light');
+  // App is designed dark-first; use stored override, else default dark.
+  const [theme, setThemeState] = useState<ThemeMode>('dark');
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
@@ -71,14 +77,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     (async () => {
       const stored = await readStoredTheme();
       if (!mounted) return;
-      if (stored) {
-        setThemeState(stored);
-        applyNativeWindScheme(stored);
-      } else {
-        const initial = Appearance.getColorScheme() === 'dark' ? 'dark' : 'light';
-        setThemeState(initial);
-        applyNativeWindScheme(initial);
-      }
+      const initial = stored ?? 'dark';
+      setThemeState(initial);
+      applyNativeWindScheme(initial);
       setHydrated(true);
     })();
     return () => {
@@ -105,13 +106,23 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     () => ({
       theme,
       isDark: theme === 'dark',
+      colors: colors(theme),
       setTheme,
       toggleTheme,
     }),
     [theme, setTheme, toggleTheme]
   );
 
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={value}>
+      <View
+        className={theme === 'dark' ? 'dark flex-1' : 'flex-1'}
+        style={{ flex: 1, backgroundColor: colors(theme).bg }}
+      >
+        {children}
+      </View>
+    </ThemeContext.Provider>
+  );
 }
 
 export function useAppTheme() {

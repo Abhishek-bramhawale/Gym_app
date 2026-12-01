@@ -10,9 +10,9 @@ type Props = {
   size?: number;
 };
 
-export function ProgressRing({ percent, active, total, size = 160 }: Props) {
-  const { isDark } = useAppTheme();
-  const stroke = 14;
+export function ProgressRing({ percent, active, total, size = 128 }: Props) {
+  const { colors, isDark } = useAppTheme();
+  const stroke = 12;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
   const clamped = Math.max(0, Math.min(100, percent));
@@ -27,6 +27,13 @@ export function ProgressRing({ percent, active, total, size = 160 }: Props) {
             <Stop offset="100%" stopColor="#22C55E" />
           </LinearGradient>
         </Defs>
+        {/* Gray fill only inside the ring — no square card behind */}
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius - stroke / 2}
+          fill={colors.card}
+        />
         <Circle
           cx={size / 2}
           cy={size / 2}
@@ -49,29 +56,17 @@ export function ProgressRing({ percent, active, total, size = 160 }: Props) {
           />
         </G>
       </Svg>
-      <View className="absolute items-center">
-        <Text
-          className="text-xs text-app-muted dark:text-dark-muted"
-          style={{ fontFamily: 'Poppins_500Medium' }}
-        >
+      <View className="absolute items-center px-1">
+        <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 10, color: colors.muted }}>
           {clamped}%
         </Text>
-        <Text
-          className="text-3xl text-app-text dark:text-white"
-          style={{ fontFamily: 'Poppins_700Bold' }}
-        >
+        <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 24, color: colors.text, lineHeight: 28 }}>
           {active}
         </Text>
-        <Text
-          className="text-xs text-app-text dark:text-white"
-          style={{ fontFamily: 'Poppins_500Medium' }}
-        >
+        <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 9, color: colors.text }}>
           Active Members
         </Text>
-        <Text
-          className="text-[11px] text-app-muted dark:text-dark-muted"
-          style={{ fontFamily: 'Poppins_400Regular' }}
-        >
+        <Text style={{ fontFamily: 'Poppins_400Regular', fontSize: 9, color: colors.muted }}>
           {active} / {total}
         </Text>
       </View>

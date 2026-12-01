@@ -12,13 +12,18 @@ import { Session } from '@supabase/supabase-js';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { AppToast } from '@/components/ui/toast';
+import { BrandedSplash } from '@/components/ui/branded-splash';
 import { ThemeProvider, useAppTheme } from '@/lib/theme-context';
 import { supabase } from '@/lib/supabase';
 
 SplashScreen.preventAutoHideAsync();
+SplashScreen.setOptions({
+  duration: 400,
+  fade: true,
+});
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -32,6 +37,7 @@ const queryClient = new QueryClient({
 function RootNavigator() {
   const [session, setSession] = useState<Session | null>(null);
   const [isReady, setIsReady] = useState(false);
+  const [splashDone, setSplashDone] = useState(false);
   const segments = useSegments();
   const router = useRouter();
   const { isDark } = useAppTheme();
@@ -42,6 +48,8 @@ function RootNavigator() {
     Poppins_600SemiBold,
     Poppins_700Bold,
   });
+
+  const bootReady = isReady && fontsLoaded;
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -59,7 +67,7 @@ function RootNavigator() {
   }, []);
 
   useEffect(() => {
-    if (!isReady || !fontsLoaded) return;
+    if (!bootReady || !splashDone) return;
 
     const inAuthGroup = segments[0] === '(auth)';
 
@@ -68,36 +76,43 @@ function RootNavigator() {
     } else if (session && inAuthGroup) {
       router.replace('/(tabs)');
     }
-  }, [session, segments, isReady, fontsLoaded, router]);
+  }, [session, segments, bootReady, splashDone, router]);
 
   useEffect(() => {
-    if (isReady && fontsLoaded) {
+    if (bootReady) {
       SplashScreen.hideAsync();
     }
-  }, [isReady, fontsLoaded]);
+  }, [bootReady]);
 
-  if (!isReady || !fontsLoaded) {
-    return null;
-  }
+  const handleSplashFinish = useCallback(() => {
+    setSplashDone(true);
+  }, []);
 
   return (
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: isDark ? '#000000' : '#F7F7F8' },
-        }}
-      >
-        <Stack.Screen name="(auth)" />
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="index" />
-        <Stack.Screen name="add-member" />
-        <Stack.Screen name="add-payment" />
-        <Stack.Screen name="member/[id]" />
-        <Stack.Screen name="receipt/[id]" />
-      </Stack>
-      <AppToast />
+      {splashDone ? (
+        <>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: isDark ? '#000000' : '#F7F7F8' },
+            }}
+          >
+            <Stack.Screen name="(auth)" />
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="index" />
+            <Stack.Screen name="add-member" />
+            <Stack.Screen name="add-payment" />
+            <Stack.Screen name="member/[id]" />
+            <Stack.Screen name="receipt/[id]" />
+          </Stack>
+          <AppToast />
+        </>
+      ) : null}
+      {!splashDone ? (
+        <BrandedSplash ready={bootReady} onFinish={handleSplashFinish} />
+      ) : null}
     </>
   );
 }

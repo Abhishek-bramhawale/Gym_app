@@ -15,28 +15,27 @@ type Props = {
 
 export function MemberCard({ member }: Props) {
   const router = useRouter();
-  const { isDark } = useAppTheme();
+  const { colors } = useAppTheme();
   const showActions = member.status === 'active' || member.status === 'expiring';
   const showStatus =
     member.status === 'active' || member.status === 'expiring' || member.status === 'expired';
 
   return (
     <Pressable
-      className="mb-3 flex-row items-center rounded-3xl bg-white p-3.5 dark:bg-dark-card"
+      className="mb-3 flex-row items-center rounded-3xl p-3.5"
+      style={{ backgroundColor: colors.card }}
       onPress={() => router.push(`/member/${member.id}` as `/member/${string}`)}
     >
       <MemberAvatar name={member.full_name} uri={member.photo_url} />
       <View className="ml-3 flex-1">
         <Text
-          className="text-base text-app-text dark:text-white"
-          style={{ fontFamily: 'Poppins_600SemiBold' }}
+          style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 16, color: colors.text }}
           numberOfLines={1}
         >
           {member.full_name}
         </Text>
         <Text
-          className="mt-0.5 text-xs text-app-muted dark:text-dark-muted"
-          style={{ fontFamily: 'Poppins_400Regular' }}
+          style={{ fontFamily: 'Poppins_400Regular', fontSize: 12, color: colors.muted, marginTop: 2 }}
           numberOfLines={1}
         >
           {planLabel(member)}
@@ -44,10 +43,7 @@ export function MemberCard({ member }: Props) {
         {showStatus ? (
           <View className="mt-2 gap-1">
             <StatusPill status={member.status} />
-            <Text
-              className="text-[11px] text-app-muted dark:text-dark-muted"
-              style={{ fontFamily: 'Poppins_400Regular' }}
-            >
+            <Text style={{ fontFamily: 'Poppins_400Regular', fontSize: 11, color: colors.muted }}>
               {expiryCaption(member)}
             </Text>
           </View>
@@ -67,13 +63,14 @@ export function MemberCard({ member }: Props) {
             <Ionicons name="logo-whatsapp" size={20} color="#FFFFFF" />
           </Pressable>
           <Pressable
-            className="h-10 w-10 items-center justify-center rounded-full bg-app-chip dark:bg-dark-elevated"
+            className="h-10 w-10 items-center justify-center rounded-full"
+            style={{ backgroundColor: colors.elevated }}
             onPress={(e) => {
               e.stopPropagation?.();
               openCall(member.phone);
             }}
           >
-            <Ionicons name="call" size={18} color={isDark ? '#FFFFFF' : '#1A1A1A'} />
+            <Ionicons name="call" size={18} color={colors.text} />
           </Pressable>
         </View>
       ) : null}

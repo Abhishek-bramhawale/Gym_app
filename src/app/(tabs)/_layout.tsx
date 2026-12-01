@@ -5,7 +5,7 @@ import { FloatingTabBar } from '@/components/navigation/floating-tab-bar';
 import { useAppTheme } from '@/lib/theme-context';
 
 export default function TabsLayout() {
-  const { isDark } = useAppTheme();
+  const { colors } = useAppTheme();
 
   return (
     <>
@@ -13,7 +13,7 @@ export default function TabsLayout() {
         tabBar={(props) => <FloatingTabBar {...(props as any)} />}
         screenOptions={{
           headerShown: false,
-          sceneStyle: { backgroundColor: isDark ? '#000000' : '#F7F7F8' },
+          sceneStyle: { backgroundColor: colors.bg },
         }}
       >
         <Tabs.Screen name="index" options={{ title: 'Home' }} />

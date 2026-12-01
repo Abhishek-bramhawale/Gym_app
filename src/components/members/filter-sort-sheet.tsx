@@ -32,28 +32,33 @@ function Chip({
   selected,
   onPress,
   colors,
+  compact,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   colors: ReturnType<typeof useAppTheme>['colors'];
+  compact?: boolean;
 }) {
   return (
     <Pressable
       onPress={onPress}
       style={{
         borderRadius: 999,
-        paddingHorizontal: 16,
-        paddingVertical: 8,
+        paddingHorizontal: compact ? 8 : 12,
+        paddingVertical: 6,
         backgroundColor: selected ? '#E0301E' : colors.elevated,
+        flex: compact ? 1 : undefined,
+        alignItems: 'center',
       }}
     >
       <Text
         style={{
           fontFamily: 'Poppins_500Medium',
-          fontSize: 14,
+          fontSize: compact ? 11 : 12,
           color: selected ? '#FFFFFF' : colors.text,
         }}
+        numberOfLines={1}
       >
         {label}
       </Text>
@@ -75,27 +80,27 @@ function RadioRow({
   return (
     <Pressable
       onPress={onPress}
-      style={{ marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}
+      style={{ marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }}
     >
       <View
         style={{
-          height: 20,
-          width: 20,
+          height: 18,
+          width: 18,
           alignItems: 'center',
           justifyContent: 'center',
-          borderRadius: 10,
+          borderRadius: 9,
           borderWidth: 2,
           borderColor: selected ? '#E0301E' : colors.muted,
         }}
       >
         {selected ? (
-          <View style={{ height: 10, width: 10, borderRadius: 5, backgroundColor: '#E0301E' }} />
+          <View style={{ height: 8, width: 8, borderRadius: 4, backgroundColor: '#E0301E' }} />
         ) : null}
       </View>
       <Text
         style={{
           fontFamily: selected ? 'Poppins_600SemiBold' : 'Poppins_400Regular',
-          fontSize: 16,
+          fontSize: 13,
           color: colors.text,
         }}
       >
@@ -118,11 +123,11 @@ export function FilterSortSheet({ visible, value, onChange, onApply, onClose }: 
           justifyContent: 'space-between',
         }}
       >
-        <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 20, color: colors.text }}>
+        <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 17, color: colors.text }}>
           Filter & Sort
         </Text>
         <Pressable onPress={() => onChange({ ...DEFAULT_FILTERS })}>
-          <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 16, color: '#E0301E' }}>
+          <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 13, color: '#E0301E' }}>
             Reset
           </Text>
         </Pressable>
@@ -136,10 +141,10 @@ export function FilterSortSheet({ visible, value, onChange, onApply, onClose }: 
         <Text
           style={{
             fontFamily: 'Poppins_600SemiBold',
-            fontSize: 14,
+            fontSize: 12,
             color: colors.text,
             textAlign: 'center',
-            marginBottom: 12,
+            marginBottom: 10,
           }}
         >
           Status
@@ -174,10 +179,10 @@ export function FilterSortSheet({ visible, value, onChange, onApply, onClose }: 
         <Text
           style={{
             fontFamily: 'Poppins_600SemiBold',
-            fontSize: 14,
+            fontSize: 12,
             color: colors.text,
             textAlign: 'center',
-            marginBottom: 12,
+            marginBottom: 10,
           }}
         >
           Plan
@@ -186,15 +191,15 @@ export function FilterSortSheet({ visible, value, onChange, onApply, onClose }: 
           style={{
             marginBottom: 20,
             flexDirection: 'row',
-            flexWrap: 'wrap',
-            justifyContent: 'center',
-            gap: 8,
+            flexWrap: 'nowrap',
+            justifyContent: 'space-between',
+            gap: 6,
           }}
         >
           {[1, 3, 6, 12].map((months) => (
             <Chip
               key={months}
-              label={`${months} Month${months > 1 ? 's' : ''}`}
+              label={`${months} Mo`}
               selected={value.planMonths === months}
               onPress={() =>
                 onChange({
@@ -203,6 +208,7 @@ export function FilterSortSheet({ visible, value, onChange, onApply, onClose }: 
                 })
               }
               colors={colors}
+              compact
             />
           ))}
         </View>
@@ -210,10 +216,10 @@ export function FilterSortSheet({ visible, value, onChange, onApply, onClose }: 
         <Text
           style={{
             fontFamily: 'Poppins_600SemiBold',
-            fontSize: 14,
+            fontSize: 12,
             color: colors.text,
             textAlign: 'center',
-            marginBottom: 12,
+            marginBottom: 10,
           }}
         >
           Batch
@@ -251,9 +257,9 @@ export function FilterSortSheet({ visible, value, onChange, onApply, onClose }: 
         <Text
           style={{
             fontFamily: 'Poppins_600SemiBold',
-            fontSize: 14,
+            fontSize: 12,
             color: colors.text,
-            marginBottom: 12,
+            marginBottom: 10,
           }}
         >
           Sort by
@@ -281,14 +287,14 @@ export function FilterSortSheet({ visible, value, onChange, onApply, onClose }: 
       <Pressable
         onPress={onApply}
         style={{
-          marginTop: 16,
+          marginTop: 14,
           alignItems: 'center',
           borderRadius: 999,
           backgroundColor: '#E0301E',
-          paddingVertical: 14,
+          paddingVertical: 12,
         }}
       >
-        <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 16, color: '#FFFFFF' }}>
+        <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 14, color: '#FFFFFF' }}>
           Apply Filters
         </Text>
       </Pressable>

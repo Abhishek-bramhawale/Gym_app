@@ -1,0 +1,337 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Image } from 'expo-image';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useCallback, useEffect, useState } from 'react';
+import { Dimensions, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, {
+  ClipPath,
+  Defs,
+  G,
+  Path,
+  Rect,
+  Stop,
+  LinearGradient as SvgGradient,
+} from 'react-native-svg';
+
+import { greetingIST } from '@/lib/ist';
+import { ensureNotificationsRealtime } from '@/lib/notifications-realtime';
+import { loadOwnerProfile } from '@/lib/owner-profile';
+import { fetchUnreadCount, notificationKeys } from '@/lib/queries/notifications';
+import { useAppTheme } from '@/lib/theme-context';
+
+const SCREEN_W = Dimensions.get('window').width;
+
+/**
+ * Mock-matched hero:
+ * - Continuous gentle full-width elliptical bottom (no deep bowl / flat shoulders)
+ * - L→R black → vibrant crimson
+ * - Soft smoke wisps (low opacity)
+ * - Greeting card sits high on the arc with red peeking at the sides
+ */
+function HeroBannerSvg({
+  width,
+  height,
+  curve,
+  underFill,
+}: {
+  width: number;
+  height: number;
+  curve: number;
+  underFill: string;
+}) {
+  const sideY = height - curve;
+  // Gentle continuous arc across full width
+  const path = [
+    `M0,0`,
+    `L${width},0`,
+    `L${width},${sideY}`,
+    `A${width / 2} ${curve} 0 0 1 0,${sideY}`,
+    `Z`,
+  ].join(' ');
+
+  return (
+    <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Defs>
+        <SvgGradient id="heroLR" x1="0%" y1="30%" x2="100%" y2="70%">
+          <Stop offset="0%" stopColor="#0A0A0A" />
+          <Stop offset="25%" stopColor="#1A0A0A" />
+          <Stop offset="50%" stopColor="#8B1519" />
+          <Stop offset="75%" stopColor="#C41E12" />
+          <Stop offset="100%" stopColor="#E83320" />
+        </SvgGradient>
+      </Defs>
+
+      <ClipPath id="heroClip">
+        <Path d={path} />
+      </ClipPath>
+
+      {/* Solid fill under curve cutouts (left/right corners) */}
+      <Rect x={0} y={0} width={width} height={height} fill={underFill} />
+      <Path d={path} fill="url(#heroLR)" />
+
+      {/* Smoke clipped to red shape so corners stay white */}
+      <G opacity={0.4} clipPath="url(#heroClip)">
+        <Path
+          d={`M0 ${height * 0.45}
+              C${width * 0.16} ${height * 0.3}, ${width * 0.24} ${height * 0.62}, ${width * 0.38} ${height * 0.48}
+              C${width * 0.24} ${height * 0.72}, ${width * 0.1} ${height * 0.84}, 0 ${height * 0.95}
+              Z`}
+          fill="#000"
+        />
+        <Path
+          d={`M${width * 0.42} ${height * 0.5}
+              C${width * 0.58} ${height * 0.28}, ${width * 0.72} ${height * 0.64}, ${width * 0.88} ${height * 0.36}
+              C${width * 0.94} ${height * 0.26}, ${width * 0.98} ${height * 0.46}, ${width} ${height * 0.32}
+              L${width} ${height}
+              L${width * 0.48} ${height}
+              C${width * 0.42} ${height * 0.74}, ${width * 0.38} ${height * 0.6}, ${width * 0.42} ${height * 0.5}
+              Z`}
+          fill="#000"
+        />
+        <Path
+          d={`M${width * 0.5} ${height * 0.26}
+              C${width * 0.64} ${height * 0.12}, ${width * 0.8} ${height * 0.34}, ${width * 0.95} ${height * 0.16}
+              C${width * 0.82} ${height * 0.32}, ${width * 0.62} ${height * 0.38}, ${width * 0.52} ${height * 0.32}
+              Z`}
+          fill="#120404"
+        />
+        <Path
+          d={`M${width * 0.44} ${height * 0.42}
+              C${width * 0.6} ${height * 0.28}, ${width * 0.76} ${height * 0.5}, ${width * 0.96} ${height * 0.3}`}
+          stroke="rgba(0,0,0,0.35)"
+          strokeWidth={2}
+          fill="none"
+        />
+        <Path
+          d={`M${width * 0.52} ${height * 0.58}
+              C${width * 0.68} ${height * 0.46}, ${width * 0.84} ${height * 0.68}, ${width} ${height * 0.5}`}
+          stroke="rgba(0,0,0,0.28)"
+          strokeWidth={1.5}
+          fill="none"
+        />
+      </G>
+    </Svg>
+  );
+}
+
+export function DashboardHero() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
+  const { colors, isDark, toggleTheme } = useAppTheme();
+  const greeting = greetingIST();
+  const showSun = greeting !== 'Good evening';
+  const [avatarUri, setAvatarUri] = useState<string | null>(null);
+
+  const { data: unread = 0 } = useQuery({
+    queryKey: notificationKeys.unreadCount,
+    queryFn: fetchUnreadCount,
+    staleTime: 30_000,
+  });
+
+  const refreshAvatar = useCallback(async () => {
+    const profile = await loadOwnerProfile();
+    setAvatarUri(profile.photoUri);
+  }, []);
+
+  useEffect(() => {
+    ensureNotificationsRealtime(queryClient);
+  }, [queryClient]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void refreshAvatar();
+    }, [refreshAvatar])
+  );
+
+  const badgeLabel = unread > 99 ? '99+' : String(unread);
+
+  const curve = Math.round(SCREEN_W * 0.055);
+  const contentH = 118;
+  const bannerH = insets.top + contentH + curve;
+  // How far the greeting sits up into the red (does not pull stats up)
+  const greetingOverlap = curve + 58;
+  const greetingBlockH = 48;
+  const belowBanner = Math.max(12, greetingBlockH - greetingOverlap + 20);
+
+  const iconBtn = {
+    height: 40,
+    width: 40,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.28)',
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  };
+
+  const pageWhite = isDark ? colors.bg : '#FFFFFF';
+
+  return (
+    <View
+      style={{
+        width: SCREEN_W,
+        marginHorizontal: -16,
+        height: bannerH + belowBanner,
+        backgroundColor: pageWhite,
+        marginBottom: 16,
+      }}
+    >
+      <StatusBar style="light" />
+
+      <HeroBannerSvg
+        width={SCREEN_W}
+        height={bannerH}
+        curve={curve}
+        underFill={pageWhite}
+      />
+
+      <View
+        style={{
+          paddingTop: insets.top + 8,
+          paddingHorizontal: 16,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
+          <Image
+            source={require('@/assets/images/logo.png')}
+            style={{ width: 42, height: 42, borderRadius: 21 }}
+            contentFit="cover"
+          />
+          <Text style={styles.brand} numberOfLines={1}>
+            HI-FI FITNESS
+          </Text>
+        </View>
+
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Pressable
+            onPress={toggleTheme}
+            accessibilityRole="button"
+            accessibilityLabel={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            style={iconBtn}
+          >
+            <Ionicons
+              name={isDark ? 'sunny-outline' : 'moon-outline'}
+              size={20}
+              color="#FFFFFF"
+            />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'
+            }
+            style={[iconBtn, { position: 'relative' }]}
+            onPress={() => router.push('/notifications')}
+          >
+            <Ionicons name="notifications-outline" size={20} color="#FFFFFF" />
+            {unread > 0 ? (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{badgeLabel}</Text>
+              </View>
+            ) : null}
+          </Pressable>
+
+          <Pressable
+            onPress={() => router.push('/owner-profile')}
+            accessibilityRole="button"
+            accessibilityLabel="Owner profile"
+          >
+            <Image
+              source={
+                avatarUri ? { uri: avatarUri } : require('@/assets/images/owner-avatar.jpg')
+              }
+              style={styles.avatar}
+              contentFit="cover"
+            />
+          </Pressable>
+        </View>
+      </View>
+
+      <View
+        style={[
+          styles.greetingCard,
+          {
+            backgroundColor: colors.card,
+            position: 'absolute',
+            left: 24,
+            right: 24,
+            top: bannerH - greetingOverlap,
+          },
+        ]}
+      >
+        <View
+          style={[styles.greetingIcon, { backgroundColor: showSun ? '#FBBF24' : '#7C6CF0' }]}
+        >
+          <Ionicons name={showSun ? 'sunny' : 'moon'} size={16} color="#FFFFFF" />
+        </View>
+        <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 13, color: colors.text }}>
+          {greeting}, Owner
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  brand: {
+    fontFamily: 'Poppins_700Bold',
+    fontSize: 16,
+    color: '#FFFFFF',
+    letterSpacing: 0.4,
+  },
+  badge: {
+    position: 'absolute',
+    right: -3,
+    top: -3,
+    height: 18,
+    minWidth: 18,
+    paddingHorizontal: 4,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#E0301E',
+    borderWidth: 1.5,
+    borderColor: '#1A0808',
+  },
+  badgeText: {
+    fontFamily: 'Poppins_600SemiBold',
+    fontSize: 9,
+    color: '#FFFFFF',
+  },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  greetingCard: {
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    shadowColor: '#000',
+    shadowOpacity: 0.14,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+    zIndex: 2,
+  },
+  greetingIcon: {
+    height: 32,
+    width: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

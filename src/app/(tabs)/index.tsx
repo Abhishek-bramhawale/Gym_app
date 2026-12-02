@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, Text, View, Pressable } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DashboardHero } from '@/components/home/dashboard-hero';
@@ -93,12 +93,9 @@ export default function HomeScreen() {
   }
 
   return (
-    <SafeAreaView
-      style={{ flex: 1, backgroundColor: isDark ? colors.bg : '#FFFFFF' }}
-      edges={[]}
-    >
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={[]}>
       <ScrollView
-        style={{ flex: 1, backgroundColor: isDark ? colors.bg : '#FFFFFF' }}
+        style={{ flex: 1, backgroundColor: colors.bg }}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120 }}
         showsVerticalScrollIndicator={false}
         refreshControl={

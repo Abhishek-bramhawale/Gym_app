@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Text, View, Pressable } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { MemberAvatar } from '@/components/members/member-avatar';
 import { StatusPill } from '@/components/members/status-pill';

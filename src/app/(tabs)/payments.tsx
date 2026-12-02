@@ -7,6 +7,7 @@ import {
   FlatList,
   Pressable,
   RefreshControl,
+  ScrollView,
   Text,
   TextInput,
   View,
@@ -18,11 +19,17 @@ import {
   PaymentFilterSheet,
   type PaymentFilters,
 } from '@/components/payments/payment-filter-sheet';
+import { MemberAvatar } from '@/components/members/member-avatar';
 import { AppHeader } from '@/components/ui/app-header';
 import { formatINR } from '@/lib/format';
 import { addDaysISO, currentYearMonthIST, formatDayMonth, todayIST } from '@/lib/ist';
 import { supabase } from '@/lib/supabase';
 import { useAppTheme } from '@/lib/theme-context';
+
+type PaymentMember = {
+  full_name: string;
+  photo_url: string | null;
+};
 
 type RecentPayment = {
   id: string;
@@ -32,14 +39,20 @@ type RecentPayment = {
   end_date: string | null;
   payment_mode: string | null;
   created_at: string;
-  members: { full_name: string } | { full_name: string }[] | null;
+  members: PaymentMember | PaymentMember[] | null;
 };
+
+const MODE_CHIPS = [
+  { key: 'all' as const, label: 'All' },
+  { key: 'cash' as const, label: 'Cash' },
+  { key: 'upi' as const, label: 'UPI' },
+];
 
 async function fetchRecentPayments(): Promise<RecentPayment[]> {
   const { data, error } = await supabase
     .from('payments')
     .select(
-      'id, amount_paid, payment_date, start_date, end_date, payment_mode, created_at, members(full_name)'
+      'id, amount_paid, payment_date, start_date, end_date, payment_mode, created_at, members(full_name, photo_url)'
     )
     .order('created_at', { ascending: false })
     .limit(500);
@@ -51,11 +64,15 @@ async function fetchRecentPayments(): Promise<RecentPayment[]> {
   }));
 }
 
-function memberName(p: RecentPayment): string {
+function memberInfo(p: RecentPayment): { name: string; photo: string | null } {
   const m = p.members;
-  if (!m) return 'Member';
-  if (Array.isArray(m)) return m[0]?.full_name ?? 'Member';
-  return m.full_name;
+  if (!m) return { name: 'Member', photo: null };
+  const row = Array.isArray(m) ? m[0] : m;
+  return { name: row?.full_name ?? 'Member', photo: row?.photo_url ?? null };
+}
+
+function memberName(p: RecentPayment): string {
+  return memberInfo(p).name;
 }
 
 function paymentDay(p: RecentPayment): string {
@@ -117,7 +134,6 @@ function applyPaymentFilters(
       if (da !== db) return da < db ? -1 : 1;
       return a.created_at < b.created_at ? -1 : 1;
     }
-    // newest
     if (da !== db) return da > db ? -1 : 1;
     return a.created_at > b.created_at ? -1 : 1;
   });
@@ -164,7 +180,7 @@ export default function PaymentsScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <View style={{ paddingHorizontal: 16 }}>
+      <View style={{ paddingHorizontal: 16, backgroundColor: colors.bg }}>
         <AppHeader />
         <Text
           style={{
@@ -197,6 +213,7 @@ export default function PaymentsScreen() {
                 fontFamily: 'Poppins_400Regular',
                 fontSize: 14,
                 color: colors.text,
+                paddingVertical: 0,
               }}
               placeholder="Search by member"
               placeholderTextColor={colors.muted}
@@ -233,22 +250,16 @@ export default function PaymentsScreen() {
           </Pressable>
         </View>
 
-        <FlatList
+        <ScrollView
           horizontal
-          data={
-            [
-              { key: 'all', label: 'All' },
-              { key: 'cash', label: 'Cash' },
-              { key: 'upi', label: 'UPI' },
-            ] as const
-          }
-          keyExtractor={(item) => item.key}
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8, paddingBottom: 8 }}
-          renderItem={({ item }) => {
+          contentContainerStyle={{ gap: 8, paddingBottom: 10 }}
+        >
+          {MODE_CHIPS.map((item) => {
             const selected = modeChip === item.key;
             return (
               <Pressable
+                key={item.key}
                 onPress={() => {
                   setModeChip(item.key);
                   setAppliedFilters((prev) => ({ ...prev, mode: item.key }));
@@ -272,9 +283,8 @@ export default function PaymentsScreen() {
                 </Text>
               </Pressable>
             );
-          }}
-        />
-
+          })}
+        </ScrollView>
       </View>
 
       {isLoading ? (
@@ -292,6 +302,7 @@ export default function PaymentsScreen() {
         </Pressable>
       ) : (
         <FlatList
+          style={{ flex: 1, backgroundColor: colors.bg }}
           data={filtered}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120, flexGrow: 1 }}
@@ -340,47 +351,59 @@ export default function PaymentsScreen() {
               )}
             </View>
           }
-          renderItem={({ item }) => (
-            <Pressable
-              onPress={() => router.push(`/receipt/${item.id}` as `/receipt/${string}`)}
-              style={{
-                marginBottom: 10,
-                borderRadius: 16,
-                backgroundColor: colors.card,
-                padding: 14,
-              }}
-            >
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
-                <Text
-                  style={{
-                    flex: 1,
-                    fontFamily: 'Poppins_600SemiBold',
-                    fontSize: 15,
-                    color: colors.text,
-                  }}
-                  numberOfLines={1}
-                >
-                  {memberName(item)}
-                </Text>
-                <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 16, color: colors.text }}>
-                  {formatINR(item.amount_paid)}
-                </Text>
-              </View>
-              <Text
+          renderItem={({ item }) => {
+            const { name, photo } = memberInfo(item);
+            return (
+              <Pressable
+                onPress={() => router.push(`/receipt/${item.id}` as `/receipt/${string}`)}
                 style={{
-                  marginTop: 4,
-                  fontFamily: 'Poppins_400Regular',
-                  fontSize: 12,
-                  color: colors.muted,
+                  marginBottom: 10,
+                  borderRadius: 16,
+                  backgroundColor: colors.card,
+                  padding: 14,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
                 }}
               >
-                {item.start_date && item.end_date
-                  ? `${formatDayMonth(item.start_date)} → ${formatDayMonth(item.end_date)}`
-                  : formatDayMonth(paymentDay(item))}
-                {item.payment_mode ? ` · ${item.payment_mode.toUpperCase()}` : ''}
-              </Text>
-            </Pressable>
-          )}
+                <MemberAvatar name={name} uri={photo} size={40} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+                    <Text
+                      style={{
+                        flex: 1,
+                        fontFamily: 'Poppins_600SemiBold',
+                        fontSize: 15,
+                        color: colors.text,
+                      }}
+                      numberOfLines={1}
+                    >
+                      {name}
+                    </Text>
+                    <Text
+                      style={{ fontFamily: 'Poppins_700Bold', fontSize: 16, color: colors.text }}
+                    >
+                      {formatINR(item.amount_paid)}
+                    </Text>
+                  </View>
+                  <Text
+                    style={{
+                      marginTop: 4,
+                      fontFamily: 'Poppins_400Regular',
+                      fontSize: 12,
+                      color: colors.muted,
+                    }}
+                    numberOfLines={1}
+                  >
+                    {item.start_date && item.end_date
+                      ? `${formatDayMonth(item.start_date)} → ${formatDayMonth(item.end_date)}`
+                      : formatDayMonth(paymentDay(item))}
+                    {item.payment_mode ? ` · ${item.payment_mode.toUpperCase()}` : ''}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          }}
         />
       )}
 

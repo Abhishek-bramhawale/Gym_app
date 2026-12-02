@@ -168,15 +168,13 @@ export function DashboardHero() {
     backgroundColor: 'rgba(255,255,255,0.08)',
   };
 
-  const pageWhite = isDark ? colors.bg : '#FFFFFF';
-
   return (
     <View
       style={{
         width: SCREEN_W,
         marginHorizontal: -16,
         height: bannerH + belowBanner,
-        backgroundColor: pageWhite,
+        backgroundColor: colors.bg,
         marginBottom: 16,
       }}
     >
@@ -186,7 +184,7 @@ export function DashboardHero() {
         width={SCREEN_W}
         height={bannerH}
         curve={curve}
-        underFill={pageWhite}
+        underFill={colors.bg}
       />
 
       <View

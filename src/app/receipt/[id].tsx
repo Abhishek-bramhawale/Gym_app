@@ -320,9 +320,18 @@ export default function ReceiptScreen() {
         <ActionCircle
           icon="logo-whatsapp"
           label="WhatsApp"
-          bg="#25D366"
-          color="#FFFFFF"
+          bg={colors.elevated}
+          color="#25D366"
           onPress={() => sharePaymentWhatsApp(data.member, data)}
+        />
+        <ActionCircle
+          icon="person-outline"
+          label="Profile"
+          bg={colors.elevated}
+          color={colors.text}
+          onPress={() =>
+            router.push(`/member/${data.member.id}` as `/member/${string}`)
+          }
         />
         <ActionCircle
           icon="trash-outline"

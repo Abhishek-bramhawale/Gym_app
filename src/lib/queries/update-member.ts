@@ -1,5 +1,6 @@
 import { addMonthsISO } from '@/lib/add-days';
 import { supabase } from '@/lib/supabase';
+import { uploadMemberAvatar } from '@/lib/upload-avatar';
 import type { PlanRow } from '@/types/plans';
 
 function avatarStoragePath(photoUrl: string): string | null {
@@ -7,18 +8,6 @@ function avatarStoragePath(photoUrl: string): string | null {
   const idx = photoUrl.indexOf(marker);
   if (idx === -1) return null;
   return decodeURIComponent(photoUrl.slice(idx + marker.length).split('?')[0]);
-}
-
-async function uploadAvatar(memberId: string, photoUri: string): Promise<string> {
-  const path = `${memberId}/${Date.now()}.jpg`;
-  const response = await fetch(photoUri);
-  const blob = await response.blob();
-  const { error } = await supabase.storage
-    .from('member-avatars')
-    .upload(path, blob, { contentType: 'image/jpeg', upsert: true });
-  if (error) throw error;
-  const { data } = supabase.storage.from('member-avatars').getPublicUrl(path);
-  return data.publicUrl;
 }
 
 export type UpdateMemberInput = {
@@ -57,7 +46,7 @@ export async function updateMemberProfile(input: UpdateMemberInput): Promise<voi
     input.photoUri.startsWith('content:') ||
     (!input.photoUri.startsWith('http://') && !input.photoUri.startsWith('https://'))
   ) {
-    nextPhotoUrl = await uploadAvatar(input.id, input.photoUri);
+    nextPhotoUrl = await uploadMemberAvatar(input.id, input.photoUri);
     if (input.previousPhotoUrl && input.previousPhotoUrl !== nextPhotoUrl) {
       const path = avatarStoragePath(input.previousPhotoUrl);
       if (path) {

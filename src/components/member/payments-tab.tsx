@@ -69,21 +69,25 @@ export function PaymentsTab({ member }: Props) {
   });
 
   const statusLabel =
-    member.status === 'active'
-      ? 'Active'
-      : member.status === 'expiring'
-        ? 'Expiring'
-        : member.status === 'expired'
-          ? 'Expired'
-          : 'No plan';
+    member.status === 'new'
+      ? 'New'
+      : member.status === 'active'
+        ? 'Active'
+        : member.status === 'expiring'
+          ? 'Expiring'
+          : member.status === 'expired'
+            ? 'Expired'
+            : 'No plan';
   const statusColor =
-    member.status === 'active'
-      ? '#22C55E'
-      : member.status === 'expiring'
-        ? '#F59E0B'
-        : member.status === 'expired'
-          ? colors.primary
-          : '#9CA3AF';
+    member.status === 'new'
+      ? colors.statusNew
+      : member.status === 'active'
+        ? colors.statusActive
+        : member.status === 'expiring'
+          ? colors.statusExpiring
+          : member.status === 'expired'
+            ? colors.statusExpired
+            : '#9CA3AF';
 
   return (
     <View>

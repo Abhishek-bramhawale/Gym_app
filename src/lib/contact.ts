@@ -6,9 +6,12 @@ function normalizePhone(phone: string): string {
   return digits;
 }
 
-export function openWhatsApp(phone: string) {
+/** Opens WhatsApp chat; optional `text` is prefilled in the composer. */
+export function openWhatsApp(phone: string, text?: string) {
   const n = normalizePhone(phone);
-  return Linking.openURL(`https://wa.me/${n}`);
+  const base = `https://wa.me/${n}`;
+  if (!text?.trim()) return Linking.openURL(base);
+  return Linking.openURL(`${base}?text=${encodeURIComponent(text.trim())}`);
 }
 
 export function openCall(phone: string) {

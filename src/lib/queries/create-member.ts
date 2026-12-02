@@ -1,4 +1,3 @@
-import { addMonthsISO } from '@/lib/add-days';
 import { supabase } from '@/lib/supabase';
 import type { PlanRow } from '@/types/plans';
 
@@ -14,7 +13,6 @@ export type CreateMemberInput = {
   photoUri: string | null;
   plan: PlanRow;
   with_trainer: boolean;
-  amount_paid: number;
 };
 
 async function uploadAvatar(memberId: string, photoUri: string): Promise<string> {
@@ -32,14 +30,8 @@ async function uploadAvatar(memberId: string, photoUri: string): Promise<string>
   return data.publicUrl;
 }
 
-export async function createMemberWithPlan(input: CreateMemberInput): Promise<string> {
-  const finalAmount = input.with_trainer
-    ? input.plan.price_with_trainer
-    : input.plan.price_without_trainer;
-  const amountPaid = Math.max(0, Number(input.amount_paid) || 0);
-  const dueAmount = Math.max(0, finalAmount - amountPaid);
-  const endDate = addMonthsISO(input.joining_date, input.plan.duration_months);
-
+/** Creates a member with an intended plan reference — no payment row. */
+export async function createMember(input: CreateMemberInput): Promise<string> {
   const { data: member, error: memberError } = await supabase
     .from('members')
     .insert({
@@ -51,6 +43,8 @@ export async function createMemberWithPlan(input: CreateMemberInput): Promise<st
       address: input.address,
       batch: input.batch,
       joining_date: input.joining_date,
+      intended_plan_id: input.plan.id,
+      intended_with_trainer: input.with_trainer,
     })
     .select('id')
     .single();
@@ -58,41 +52,17 @@ export async function createMemberWithPlan(input: CreateMemberInput): Promise<st
   if (memberError) throw memberError;
   const memberId = member.id as string;
 
-  let photoUrl: string | null = null;
   if (input.photoUri) {
     try {
-      photoUrl = await uploadAvatar(memberId, input.photoUri);
+      const photoUrl = await uploadAvatar(memberId, input.photoUri);
       await supabase.from('members').update({ photo_url: photoUrl }).eq('id', memberId);
     } catch (photoError) {
-      // Member exists; surface photo failure but still try payment
       console.warn('Avatar upload failed', photoError);
     }
   }
 
-  const { error: paymentError } = await supabase.from('payments').insert({
-    member_id: memberId,
-    plan_id: input.plan.id,
-    plan_name: input.plan.name,
-    duration_months: input.plan.duration_months,
-    with_trainer: input.with_trainer,
-    base_amount: finalAmount,
-    discount_type: null,
-    discount_value: 0,
-    final_amount: finalAmount,
-    amount_paid: amountPaid,
-    due_amount: dueAmount,
-    payment_mode: amountPaid > 0 ? 'cash' : null,
-    payment_date: amountPaid > 0 ? input.joining_date : null,
-    start_date: input.joining_date,
-    end_date: endDate,
-    type: 'plan',
-  });
-
-  if (paymentError) {
-    // Best-effort rollback of orphan member
-    await supabase.from('members').delete().eq('id', memberId);
-    throw paymentError;
-  }
-
   return memberId;
 }
+
+/** @deprecated Use createMember — kept as alias for any leftover imports. */
+export const createMemberWithPlan = createMember;

@@ -8,6 +8,7 @@ export function StatusPill({ status }: { status: MemberStatus }) {
   if (status === 'none') return null;
 
   const map = {
+    new: { color: colors.statusNew, label: 'New' },
     active: { color: colors.statusActive, label: 'Active' },
     expiring: { color: colors.statusExpiring, label: 'Expiring' },
     expired: { color: colors.statusExpired, label: 'Expired' },

@@ -104,7 +104,7 @@ export type CreatePaymentInput = {
   amount_paid: number;
   payment_mode: string | null;
   payment_date: string;
-  type?: 'plan' | 'due';
+  type?: 'plan' | 'payment';
 };
 
 /** @deprecated Plan-linked insert — kept for add-member / edit-member flows */
@@ -113,7 +113,6 @@ export async function createPaymentRecord(input: CreatePaymentInput): Promise<st
     ? input.plan.price_with_trainer
     : input.plan.price_without_trainer;
   const amountPaid = Math.max(0, Number(input.amount_paid) || 0);
-  const dueAmount = Math.max(0, finalAmount - amountPaid);
   const endDate = addMonthsISO(input.start_date, input.plan.duration_months);
 
   const { data, error } = await supabase
@@ -129,7 +128,7 @@ export async function createPaymentRecord(input: CreatePaymentInput): Promise<st
       discount_value: 0,
       final_amount: finalAmount,
       amount_paid: amountPaid,
-      due_amount: dueAmount,
+      due_amount: 0,
       payment_mode: input.payment_mode,
       payment_date: input.payment_date,
       start_date: input.start_date,

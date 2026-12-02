@@ -68,69 +68,53 @@ export async function updateMemberProfile(input: UpdateMemberInput): Promise<voi
     nextPhotoUrl = input.photoUri;
   }
 
+  const memberUpdate: Record<string, unknown> = {
+    full_name: input.full_name.trim(),
+    phone: input.phone.trim(),
+    whatsapp: input.whatsapp.trim() || input.phone.trim(),
+    gender: input.gender,
+    dob: input.dob,
+    address: input.address,
+    batch: input.batch,
+    joining_date: input.joining_date,
+    photo_url: nextPhotoUrl,
+  };
+
+  // Unpaid members: store plan as intended reference only (no payments row).
+  if (input.plan && !input.latestPaymentId) {
+    memberUpdate.intended_plan_id = input.plan.id;
+    memberUpdate.intended_with_trainer = input.with_trainer;
+  }
+
   const { error: memberError } = await supabase
     .from('members')
-    .update({
-      full_name: input.full_name.trim(),
-      phone: input.phone.trim(),
-      whatsapp: input.whatsapp.trim() || input.phone.trim(),
-      gender: input.gender,
-      dob: input.dob,
-      address: input.address,
-      batch: input.batch,
-      joining_date: input.joining_date,
-      photo_url: nextPhotoUrl,
-    })
+    .update(memberUpdate)
     .eq('id', input.id);
 
   if (memberError) throw memberError;
 
-  if (!input.plan) return;
+  if (!input.plan || !input.latestPaymentId) return;
 
   const finalAmount = input.with_trainer
     ? input.plan.price_with_trainer
     : input.plan.price_without_trainer;
   const amountPaid = Math.max(0, Number(input.amount_paid) || 0);
-  const dueAmount = Math.max(0, finalAmount - amountPaid);
   const startDate = input.latestStartDate || input.joining_date;
   const endDate = addMonthsISO(startDate, input.plan.duration_months);
 
-  if (input.latestPaymentId) {
-    const { error: payError } = await supabase
-      .from('payments')
-      .update({
-        plan_id: input.plan.id,
-        plan_name: input.plan.name,
-        duration_months: input.plan.duration_months,
-        with_trainer: input.with_trainer,
-        base_amount: finalAmount,
-        final_amount: finalAmount,
-        amount_paid: amountPaid,
-        due_amount: dueAmount,
-        end_date: endDate,
-      })
-      .eq('id', input.latestPaymentId);
-    if (payError) throw payError;
-    return;
-  }
-
-  const { error: insertError } = await supabase.from('payments').insert({
-    member_id: input.id,
-    plan_id: input.plan.id,
-    plan_name: input.plan.name,
-    duration_months: input.plan.duration_months,
-    with_trainer: input.with_trainer,
-    base_amount: finalAmount,
-    discount_type: null,
-    discount_value: 0,
-    final_amount: finalAmount,
-    amount_paid: amountPaid,
-    due_amount: dueAmount,
-    payment_mode: amountPaid > 0 ? 'cash' : null,
-    payment_date: amountPaid > 0 ? startDate : null,
-    start_date: startDate,
-    end_date: endDate,
-    type: 'plan',
-  });
-  if (insertError) throw insertError;
+  const { error: payError } = await supabase
+    .from('payments')
+    .update({
+      plan_id: input.plan.id,
+      plan_name: input.plan.name,
+      duration_months: input.plan.duration_months,
+      with_trainer: input.with_trainer,
+      base_amount: finalAmount,
+      final_amount: finalAmount,
+      amount_paid: amountPaid,
+      due_amount: 0,
+      end_date: endDate,
+    })
+    .eq('id', input.latestPaymentId);
+  if (payError) throw payError;
 }

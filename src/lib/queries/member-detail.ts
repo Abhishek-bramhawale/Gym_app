@@ -8,6 +8,8 @@ export type MemberDetail = MemberWithMembership & {
   gender: string | null;
   dob: string | null;
   address: string | null;
+  intended_plan_id: string | null;
+  intended_with_trainer: boolean;
   latest_payment: PaymentRow | null;
 };
 
@@ -15,7 +17,7 @@ export async function fetchMemberDetail(id: string): Promise<MemberDetail> {
   const { data: member, error } = await supabase
     .from('members')
     .select(
-      'id, full_name, phone, whatsapp, photo_url, batch, created_at, gender, dob, address, joining_date'
+      'id, full_name, phone, whatsapp, photo_url, batch, created_at, gender, dob, address, joining_date, intended_plan_id, intended_with_trainer, plans:intended_plan_id(name, duration_months)'
     )
     .eq('id', id)
     .single();
@@ -38,27 +40,24 @@ export async function fetchMemberDetail(id: string): Promise<MemberDetail> {
     due_amount: Number(p.due_amount ?? 0),
   }));
 
-  const base = member as MemberRow & {
-    whatsapp: string | null;
-    joining_date: string | null;
-    gender: string | null;
-    dob: string | null;
-    address: string | null;
+  const planRaw = (member as { plans?: { name: string; duration_months: number } | { name: string; duration_months: number }[] | null }).plans;
+  const plan = Array.isArray(planRaw) ? planRaw[0] : planRaw;
+
+  const base: MemberRow = {
+    id: member.id,
+    full_name: member.full_name,
+    phone: member.phone,
+    photo_url: member.photo_url,
+    batch: member.batch,
+    created_at: member.created_at,
+    joining_date: member.joining_date ?? null,
+    intended_plan_id: member.intended_plan_id ?? null,
+    intended_with_trainer: !!member.intended_with_trainer,
+    intended_plan_name: plan?.name ?? null,
+    intended_duration_months: plan?.duration_months ?? null,
   };
 
-  const enriched = enrichMembers(
-    [
-      {
-        id: base.id,
-        full_name: base.full_name,
-        phone: base.phone,
-        photo_url: base.photo_url,
-        batch: base.batch,
-        created_at: base.created_at,
-      },
-    ],
-    paymentRows
-  )[0];
+  const enriched = enrichMembers([base], paymentRows)[0];
 
   const latest =
     paymentRows
@@ -67,11 +66,13 @@ export async function fetchMemberDetail(id: string): Promise<MemberDetail> {
 
   return {
     ...enriched,
-    whatsapp: base.whatsapp,
-    joining_date: base.joining_date,
-    gender: base.gender,
-    dob: base.dob,
-    address: base.address,
+    whatsapp: member.whatsapp ?? null,
+    joining_date: member.joining_date ?? null,
+    gender: member.gender ?? null,
+    dob: member.dob ?? null,
+    address: member.address ?? null,
+    intended_plan_id: member.intended_plan_id ?? null,
+    intended_with_trainer: !!member.intended_with_trainer,
     latest_payment: latest
       ? { ...latest, due_amount: Number((latest as { due_amount?: number }).due_amount ?? 0) }
       : null,

@@ -16,10 +16,11 @@ import { fetchEnrichedMembers } from '@/lib/queries/gym-data';
 import { useAppTheme } from '@/lib/theme-context';
 import type { MemberWithMembership } from '@/types/members';
 
-const STATUS_FILTERS = new Set(['active', 'expired', 'expiring']);
+const STATUS_FILTERS = new Set(['active', 'expired', 'expiring', 'new']);
 
 const QUICK_CHIPS = [
   { key: 'all', label: 'All' },
+  { key: 'new', label: 'New' },
   { key: 'active', label: 'Active' },
   { key: 'expired', label: 'Expired' },
   { key: 'expiring', label: 'Expiring' },
@@ -129,20 +130,39 @@ export default function MembersScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <View className="px-4 pb-2">
         <AppHeader />
-        <View className="mb-3 flex-row items-end gap-2">
+        <View
+          style={{
+            marginBottom: 12,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+          }}
+        >
           <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 30, color: colors.text }}>
             Members
           </Text>
-          <Text
+          <View
             style={{
-              fontFamily: 'Poppins_500Medium',
-              fontSize: 16,
-              color: colors.muted,
-              marginBottom: 4,
+              minWidth: 28,
+              height: 28,
+              paddingHorizontal: 10,
+              borderRadius: 999,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: colors.elevated,
             }}
           >
-            {data?.length ?? 0}
-          </Text>
+            <Text
+              style={{
+                fontFamily: 'Poppins_600SemiBold',
+                fontSize: 13,
+                color: colors.muted,
+                lineHeight: 16,
+              }}
+            >
+              {filtered.length}
+            </Text>
+          </View>
         </View>
 
         <View className="mb-3 flex-row items-center gap-2">

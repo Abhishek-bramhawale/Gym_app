@@ -11,6 +11,7 @@ export type NotificationPrefs = {
   expiring_3_days: boolean;
   expiring_7_days: boolean;
   expired_not_renewed: boolean;
+  /** @deprecated Kept for stored JSON compat; not shown in UI and always treated as off. */
   payment_due: boolean;
   member_birthday: boolean;
   new_member: boolean;
@@ -21,24 +22,36 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   expiring_3_days: true,
   expiring_7_days: true,
   expired_not_renewed: true,
-  payment_due: true,
+  payment_due: false,
   member_birthday: true,
   new_member: false,
 };
 
 export type WhatsAppTemplates = {
   expiry: string;
-  due: string;
   receipt: string;
+  birthday: string;
 };
 
 export const DEFAULT_WHATSAPP_TEMPLATES: WhatsAppTemplates = {
   expiry:
-    'Hi {name}, your HI-FI FITNESS membership expires on {date}. Please renew to continue your fitness journey.',
-  due: 'Hi {name}, you have a balance of {amount} due for your {plan} plan. Please clear dues at HI-FI FITNESS.',
+    'Hi {name}, your HI-FI FITNESS membership is valid until {date}. Please add a new payment to continue at HI-FI FITNESS.',
   receipt:
     'Hi {name}, payment of {amount} received for {plan}. Thank you for training with HI-FI FITNESS!',
+  birthday:
+    'Happy Birthday {name}! 🎂 Wishing you strength and great health from everyone at HI-FI FITNESS.',
 };
+
+export function fillWhatsAppTemplate(
+  template: string,
+  vars: Partial<{ name: string; date: string; amount: string; plan: string }>
+): string {
+  return template
+    .replaceAll('{name}', vars.name ?? '')
+    .replaceAll('{date}', vars.date ?? '')
+    .replaceAll('{amount}', vars.amount ?? '')
+    .replaceAll('{plan}', vars.plan ?? '');
+}
 
 async function readLocal(key: string): Promise<string | null> {
   try {
@@ -63,11 +76,21 @@ async function writeLocal(key: string, value: string) {
   }
 }
 
+function normalizeNotificationPrefs(raw: unknown): NotificationPrefs {
+  const parsed = (raw && typeof raw === 'object' ? raw : {}) as Partial<NotificationPrefs>;
+  return {
+    ...DEFAULT_NOTIFICATION_PREFS,
+    ...parsed,
+    // Due tracking removed from the product — never surface due alerts.
+    payment_due: false,
+  };
+}
+
 export async function loadNotificationPrefs(): Promise<NotificationPrefs> {
   const local = await readLocal(NOTIF_KEY);
   if (local) {
     try {
-      return { ...DEFAULT_NOTIFICATION_PREFS, ...(JSON.parse(local) as NotificationPrefs) };
+      return normalizeNotificationPrefs(JSON.parse(local));
     } catch {
       // fall through
     }
@@ -80,10 +103,7 @@ export async function loadNotificationPrefs(): Promise<NotificationPrefs> {
       .limit(1)
       .maybeSingle();
     if (data?.notification_preferences) {
-      const prefs = {
-        ...DEFAULT_NOTIFICATION_PREFS,
-        ...(data.notification_preferences as NotificationPrefs),
-      };
+      const prefs = normalizeNotificationPrefs(data.notification_preferences);
       await writeLocal(NOTIF_KEY, JSON.stringify(prefs));
       return prefs;
     }
@@ -95,13 +115,14 @@ export async function loadNotificationPrefs(): Promise<NotificationPrefs> {
 }
 
 export async function saveNotificationPrefs(prefs: NotificationPrefs): Promise<void> {
-  await writeLocal(NOTIF_KEY, JSON.stringify(prefs));
+  const next = { ...prefs, payment_due: false };
+  await writeLocal(NOTIF_KEY, JSON.stringify(next));
   try {
     const { data: row } = await supabase.from('gym_settings').select('id').limit(1).maybeSingle();
     if (row?.id) {
       await supabase
         .from('gym_settings')
-        .update({ notification_preferences: prefs, updated_at: new Date().toISOString() })
+        .update({ notification_preferences: next, updated_at: new Date().toISOString() })
         .eq('id', row.id);
     }
   } catch {
@@ -109,11 +130,20 @@ export async function saveNotificationPrefs(prefs: NotificationPrefs): Promise<v
   }
 }
 
+function normalizeWhatsAppTemplates(raw: unknown): WhatsAppTemplates {
+  const parsed = (raw && typeof raw === 'object' ? raw : {}) as Partial<WhatsAppTemplates>;
+  return {
+    expiry: parsed.expiry ?? DEFAULT_WHATSAPP_TEMPLATES.expiry,
+    receipt: parsed.receipt ?? DEFAULT_WHATSAPP_TEMPLATES.receipt,
+    birthday: parsed.birthday ?? DEFAULT_WHATSAPP_TEMPLATES.birthday,
+  };
+}
+
 export async function loadWhatsAppTemplates(): Promise<WhatsAppTemplates> {
   const local = await readLocal(TEMPLATES_KEY);
   if (local) {
     try {
-      return { ...DEFAULT_WHATSAPP_TEMPLATES, ...(JSON.parse(local) as WhatsAppTemplates) };
+      return normalizeWhatsAppTemplates(JSON.parse(local));
     } catch {
       // fall through
     }
@@ -126,10 +156,7 @@ export async function loadWhatsAppTemplates(): Promise<WhatsAppTemplates> {
       .limit(1)
       .maybeSingle();
     if (data?.whatsapp_templates && typeof data.whatsapp_templates === 'object') {
-      const templates = {
-        ...DEFAULT_WHATSAPP_TEMPLATES,
-        ...(data.whatsapp_templates as WhatsAppTemplates),
-      };
+      const templates = normalizeWhatsAppTemplates(data.whatsapp_templates);
       await writeLocal(TEMPLATES_KEY, JSON.stringify(templates));
       return templates;
     }

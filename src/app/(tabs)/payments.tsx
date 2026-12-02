@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -75,33 +74,16 @@ export default function PaymentsScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <View style={{ paddingHorizontal: 16 }}>
         <AppHeader />
-        <View
+        <Text
           style={{
-            flexDirection: 'row',
-            alignItems: 'flex-end',
-            justifyContent: 'space-between',
+            fontFamily: 'Poppins_700Bold',
+            fontSize: 30,
+            color: colors.text,
             marginBottom: 12,
           }}
         >
-          <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 30, color: colors.text }}>
-            Payments
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Add payment"
-            onPress={() => router.push('/add-payment')}
-            style={{
-              height: 44,
-              width: 44,
-              borderRadius: 22,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: colors.primary,
-            }}
-          >
-            <Ionicons name="add" size={26} color="#FFFFFF" />
-          </Pressable>
-        </View>
+          Payments
+        </Text>
       </View>
 
       {isLoading ? (

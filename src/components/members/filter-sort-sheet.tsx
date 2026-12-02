@@ -6,7 +6,7 @@ import { useAppTheme } from '@/lib/theme-context';
 const FILTER_SCROLL_MAX = Dimensions.get('window').height * 0.55;
 
 export type MemberFilters = {
-  status: 'all' | 'active' | 'expired' | 'expiring';
+  status: 'all' | 'new' | 'active' | 'expired' | 'expiring';
   planMonths: number | null;
   batch: 'all' | 'Morning' | 'Evening';
   sortBy: 'name' | 'expiry' | 'joining';
@@ -161,6 +161,7 @@ export function FilterSortSheet({ visible, value, onChange, onApply, onClose }: 
           {(
             [
               ['all', 'All'],
+              ['new', 'New'],
               ['active', 'Active'],
               ['expired', 'Expired'],
               ['expiring', 'Expiring'],

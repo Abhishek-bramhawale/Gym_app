@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, RefreshControl, ScrollView, Text, View, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { SquareCameraModal } from '@/components/add-member/square-camera-modal';
 import { PaymentsTab } from '@/components/member/payments-tab';
 import { PhotosTab } from '@/components/member/photos-tab';
 import { ProfilePhotoViewer } from '@/components/member/profile-photo-viewer';
@@ -13,8 +14,8 @@ import { ageFromDob } from '@/lib/add-days';
 import { openCall, openWhatsApp } from '@/lib/contact';
 import { formatINR } from '@/lib/format';
 import { formatDayMonth, todayIST } from '@/lib/ist';
-import { capturePhoto, pickFromGallery } from '@/lib/image';
-import { planLabel } from '@/lib/member-status';
+import { pickFromGallery } from '@/lib/image';
+import { planLabel, signedUpLabel } from '@/lib/member-status';
 import { fetchMemberDetail } from '@/lib/queries/member-detail';
 import { supabase } from '@/lib/supabase';
 import { useAppTheme } from '@/lib/theme-context';
@@ -51,6 +52,8 @@ export default function MemberProfileScreen() {
   const [tab, setTab] = useState<(typeof TABS)[number]>(initialTab);
   const [uploading, setUploading] = useState(false);
   const [photoViewerOpen, setPhotoViewerOpen] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     if (TABS.includes(tabParam as (typeof TABS)[number])) {
@@ -89,11 +92,8 @@ export default function MemberProfileScreen() {
     }, [refreshAll])
   );
 
-  async function changePhoto(source: 'camera' | 'gallery') {
+  async function uploadAvatar(uri: string) {
     if (!id) return;
-    const uri = source === 'camera' ? await capturePhoto() : await pickFromGallery();
-    if (!uri) return;
-
     setUploading(true);
     try {
       const path = `${id}/${Date.now()}.jpg`;
@@ -117,6 +117,17 @@ export default function MemberProfileScreen() {
     } finally {
       setUploading(false);
     }
+  }
+
+  async function changePhoto(source: 'camera' | 'gallery') {
+    if (!id) return;
+    if (source === 'camera') {
+      setCameraOpen(true);
+      return;
+    }
+    const uri = await pickFromGallery();
+    if (!uri) return;
+    await uploadAvatar(uri);
   }
 
   async function removePhoto() {
@@ -153,29 +164,47 @@ export default function MemberProfileScreen() {
     ]);
   }
 
+  function pickProfilePhoto() {
+    Alert.alert('Add profile photo', 'Choose a source', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Gallery',
+        onPress: () => void changePhoto('gallery'),
+      },
+      {
+        text: 'Camera',
+        onPress: () => void changePhoto('camera'),
+      },
+    ]);
+  }
+
   function statusPillText() {
     if (!data) return '';
-    if (!data.end_date || data.status === 'none') return 'No plan';
-    if (data.status === 'active') return `Active · till ${formatDayMonth(data.end_date)}`;
+    if (data.status === 'new') return 'New';
+    if (data.status === 'active' && data.end_date) {
+      return `Active · till ${formatDayMonth(data.end_date)}`;
+    }
     if (data.status === 'expiring') {
       if (data.days_to_expiry === 0) return 'Expiring · today';
       return `Expiring · in ${data.days_to_expiry} day${data.days_to_expiry === 1 ? '' : 's'}`;
     }
-    return `Expired · ${formatDayMonth(data.end_date)}`;
+    if (data.status === 'expired') {
+      if (data.end_date) return `Expired · ${formatDayMonth(data.end_date)}`;
+      return 'Expired';
+    }
+    return 'No plan';
   }
 
   function statusColor() {
     if (!data) return '#9CA3AF';
-    if (data.status === 'active') return '#22C55E';
-    if (data.status === 'expiring') return '#F59E0B';
-    if (data.status === 'expired') return colors.primary;
+    if (data.status === 'new') return colors.statusNew;
+    if (data.status === 'active') return colors.statusActive;
+    if (data.status === 'expiring') return colors.statusExpiring;
+    if (data.status === 'expired') return colors.statusExpired;
     return '#9CA3AF';
   }
 
   const whatsappNumber = data?.whatsapp || data?.phone || '';
-  const sameWa =
-    !!data?.whatsapp &&
-    data.whatsapp.replace(/\D/g, '') === data.phone.replace(/\D/g, '');
   const age = data?.dob ? ageFromDob(data.dob, todayIST()) : null;
   const genderIcon =
     data?.gender?.toLowerCase() === 'female'
@@ -194,6 +223,7 @@ export default function MemberProfileScreen() {
           paddingHorizontal: 16,
           paddingBottom: 8,
           paddingTop: 4,
+          zIndex: menuOpen ? 30 : 1,
         }}
       >
         <Pressable
@@ -228,21 +258,97 @@ export default function MemberProfileScreen() {
           >
             <Ionicons name="create-outline" size={18} color={colors.text} />
           </Pressable>
-          <Pressable
-            style={{
-              height: 40,
-              width: 40,
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: 20,
-              backgroundColor: colors.elevated,
-            }}
-            onPress={() => showToast('Coming soon')}
-          >
-            <Ionicons name="ellipsis-horizontal" size={18} color={colors.text} />
-          </Pressable>
+          <View>
+            <Pressable
+              style={{
+                height: 40,
+                width: 40,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: 20,
+                backgroundColor: colors.elevated,
+              }}
+              onPress={() => setMenuOpen((v) => !v)}
+            >
+              <Ionicons name="ellipsis-horizontal" size={18} color={colors.text} />
+            </Pressable>
+            {menuOpen ? (
+              <View
+                style={{
+                  position: 'absolute',
+                  top: 46,
+                  right: 0,
+                  minWidth: 180,
+                  borderRadius: 14,
+                  backgroundColor: colors.card,
+                  paddingVertical: 6,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  elevation: 8,
+                  shadowColor: '#000',
+                  shadowOpacity: 0.15,
+                  shadowRadius: 12,
+                  shadowOffset: { width: 0, height: 4 },
+                  zIndex: 20,
+                }}
+              >
+                <MenuItem
+                  icon="create-outline"
+                  label="Edit member"
+                  colors={colors}
+                  onPress={() => {
+                    setMenuOpen(false);
+                    router.push(`/edit-member?id=${id}` as `/edit-member?id=${string}`);
+                  }}
+                />
+                <MenuItem
+                  icon="card-outline"
+                  label="Add payment"
+                  colors={colors}
+                  onPress={() => {
+                    setMenuOpen(false);
+                    router.push({ pathname: '/add-payment', params: { memberId: id } });
+                  }}
+                />
+                <MenuItem
+                  icon="call-outline"
+                  label="Call"
+                  colors={colors}
+                  onPress={() => {
+                    setMenuOpen(false);
+                    if (!data?.phone) {
+                      showToast('No phone number');
+                      return;
+                    }
+                    void openCall(data.phone);
+                  }}
+                />
+                <MenuItem
+                  icon="logo-whatsapp"
+                  label="WhatsApp"
+                  colors={colors}
+                  onPress={() => {
+                    setMenuOpen(false);
+                    const phone = data?.whatsapp || data?.phone;
+                    if (!phone) {
+                      showToast('No WhatsApp number');
+                      return;
+                    }
+                    void openWhatsApp(phone);
+                  }}
+                />
+              </View>
+            ) : null}
+          </View>
         </View>
       </View>
+
+      {menuOpen ? (
+        <Pressable
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 10 }}
+          onPress={() => setMenuOpen(false)}
+        />
+      ) : null}
 
       {isLoading ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
@@ -272,7 +378,10 @@ export default function MemberProfileScreen() {
           {/* Avatar + name + status */}
           <View style={{ alignItems: 'center', paddingTop: 8, marginBottom: 16 }}>
             <Pressable
-              onPress={() => setPhotoViewerOpen(true)}
+              onPress={() => {
+                if (data.photo_url) setPhotoViewerOpen(true);
+                else pickProfilePhoto();
+              }}
               style={{
                 marginBottom: 12,
                 shadowColor: colors.primary,
@@ -324,7 +433,8 @@ export default function MemberProfileScreen() {
                 }}
                 onPress={(e) => {
                   e.stopPropagation?.();
-                  setPhotoViewerOpen(true);
+                  if (data.photo_url) setPhotoViewerOpen(true);
+                  else pickProfilePhoto();
                 }}
                 disabled={uploading}
               >
@@ -497,13 +607,7 @@ export default function MemberProfileScreen() {
                   icon="logo-whatsapp"
                   color="#25D366"
                   title="WhatsApp"
-                  value={
-                    sameWa
-                      ? `Linked · ${formatPhone(data.phone)}`
-                      : whatsappNumber
-                        ? formatPhone(whatsappNumber)
-                        : '—'
-                  }
+                  value={whatsappNumber ? formatPhone(whatsappNumber) : '—'}
                   colors={colors}
                 />
                 <DetailRow
@@ -514,14 +618,18 @@ export default function MemberProfileScreen() {
                   colors={colors}
                 />
                 <DetailRow
-                  icon="time"
+                  icon="calendar"
                   color="#F97316"
-                  title="Age"
-                  value={age != null ? String(age) : '—'}
+                  title="DOB"
+                  value={
+                    data.dob
+                      ? `${formatDayMonth(data.dob)}${age != null ? ` · ${age} yrs` : ''}`
+                      : '—'
+                  }
                   colors={colors}
                 />
                 <DetailRow
-                  icon="calendar"
+                  icon="calendar-outline"
                   color="#3B82F6"
                   title="Joining date"
                   value={formatDayMonth(data.joining_date ?? data.created_at.slice(0, 10))}
@@ -556,6 +664,18 @@ export default function MemberProfileScreen() {
                 >
                   Current Membership
                 </Text>
+                {data.payment_count === 0 && signedUpLabel(data) ? (
+                  <Text
+                    style={{
+                      fontFamily: 'Poppins_500Medium',
+                      fontSize: 13,
+                      color: colors.text,
+                      marginBottom: 8,
+                    }}
+                  >
+                    Signed up for: {signedUpLabel(data)}
+                  </Text>
+                ) : null}
                 <View
                   style={{
                     flexDirection: 'row',
@@ -574,7 +694,11 @@ export default function MemberProfileScreen() {
                   >
                     {data.start_date && data.end_date
                       ? `${formatDayMonth(data.start_date)} → ${formatDayMonth(data.end_date)}`
-                      : planLabel(data)}
+                      : data.status === 'new'
+                        ? 'Awaiting first payment'
+                        : data.payment_count === 0
+                          ? 'No payment recorded'
+                          : planLabel(data)}
                   </Text>
                   <Text
                     style={{
@@ -610,6 +734,15 @@ export default function MemberProfileScreen() {
           )}
         </ScrollView>
       )}
+
+      <SquareCameraModal
+        visible={cameraOpen}
+        onClose={() => setCameraOpen(false)}
+        onCaptured={(uri) => {
+          setCameraOpen(false);
+          void uploadAvatar(uri);
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -674,5 +807,35 @@ function DetailRow({
         </Text>
       </View>
     </View>
+  );
+}
+
+function MenuItem({
+  icon,
+  label,
+  onPress,
+  colors,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  onPress: () => void;
+  colors: ReturnType<typeof useAppTheme>['colors'];
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+      }}
+    >
+      <Ionicons name={icon} size={18} color={colors.text} />
+      <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 14, color: colors.text }}>
+        {label}
+      </Text>
+    </Pressable>
   );
 }

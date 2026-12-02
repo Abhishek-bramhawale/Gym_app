@@ -98,7 +98,7 @@ export default function LoginScreen() {
             paddingTop: keyboardHeight > 0 ? 12 : 24,
             paddingBottom: Math.max(keyboardHeight + 48, 40),
           }}
-          keyboardShouldPersistTaps="handled"
+          keyboardShouldPersistTaps="always"
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
         >

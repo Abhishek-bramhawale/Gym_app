@@ -1,22 +1,34 @@
-import { forwardRef, useEffect, useState, type ComponentProps } from 'react';
+import { forwardRef, useEffect, useMemo, useState, type ComponentProps } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  StyleSheet,
+  type StyleProp,
+  type ViewStyle,
   type ScrollViewProps,
 } from 'react-native';
 
 type Props = ScrollViewProps & {
-  /** Extra space above the keyboard after scrolling. */
+  /** Extra space below content when keyboard is closed. */
   bottomOffset?: number;
-  /** Wrap with KeyboardAvoidingView (default true). */
+  /** Wrap with KeyboardAvoidingView on iOS (default true). */
   avoiding?: boolean;
 };
 
+function flattenPaddingBottom(style: StyleProp<ViewStyle> | undefined): number {
+  if (!style) return 0;
+  const flat = StyleSheet.flatten(style) as ViewStyle | undefined;
+  const pb = flat?.paddingBottom;
+  if (typeof pb === 'number') return pb;
+  if (typeof flat?.padding === 'number') return flat.padding;
+  return 0;
+}
+
 /**
- * ScrollView that keeps focused inputs visible above the keyboard.
- * Works for full screens; Modals/sheets should also lift via DraggableBottomSheet.
+ * ScrollView that stays scrollable while the keyboard is open.
+ * Adds keyboard-height padding under content so fields below the fold can be reached.
  */
 export const KeyboardAwareScrollView = forwardRef<ScrollView, Props>(
   function KeyboardAwareScrollView(
@@ -40,38 +52,43 @@ export const KeyboardAwareScrollView = forwardRef<ScrollView, Props>(
       };
     }, []);
 
+    const basePad = Math.max(bottomOffset, flattenPaddingBottom(contentContainerStyle));
+    // Always pad by keyboard height so content can scroll above keys (Expo Go often ignores resize).
+    const paddingBottom = keyboardHeight > 0 ? basePad + keyboardHeight + 16 : basePad;
+
+    const mergedContentStyle = useMemo(
+      () => [
+        contentContainerStyle,
+        {
+          flexGrow: 1,
+          paddingBottom,
+        },
+      ],
+      [contentContainerStyle, paddingBottom]
+    );
+
     const scroll = (
       <ScrollView
         ref={ref}
         style={[{ flex: 1 }, style]}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        automaticallyAdjustKeyboardInsets
-        contentContainerStyle={[
-          {
-            flexGrow: 1,
-            paddingBottom: bottomOffset + (avoiding && Platform.OS === 'android' ? 0 : 0),
-          },
-          // Extra inset when keyboard open so last fields can scroll above it
-          keyboardHeight > 0 ? { paddingBottom: bottomOffset + 12 } : null,
-          contentContainerStyle,
-        ]}
+        keyboardShouldPersistTaps="always"
+        keyboardDismissMode="on-drag"
+        nestedScrollEnabled
+        automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+        showsVerticalScrollIndicator
+        contentContainerStyle={mergedContentStyle}
         {...rest}
       >
         {children}
       </ScrollView>
     );
 
-    if (!avoiding) return scroll;
+    if (!avoiding || Platform.OS !== 'ios') {
+      return scroll;
+    }
 
-    // Android: app.json uses softwareKeyboardLayoutMode "resize" (window shrinks).
-    // Only apply KAV padding on iOS to avoid double-offset.
     return (
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
-      >
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={8}>
         {scroll}
       </KeyboardAvoidingView>
     );

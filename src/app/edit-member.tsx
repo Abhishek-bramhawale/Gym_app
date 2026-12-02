@@ -6,15 +6,17 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { ActivityIndicator, Alert, Platform, Switch, Text, TextInput, View, Pressable } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, Switch, Text, TextInput, View } from 'react-native';
 
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { z } from 'zod';
 
+import { SquareCameraModal } from '@/components/add-member/square-camera-modal';
 import { StepIndicator } from '@/components/add-member/step-indicator';
+import { ProfilePhotoViewer } from '@/components/member/profile-photo-viewer';
 import { formatINR } from '@/lib/format';
-import { capturePhoto, pickFromGallery } from '@/lib/image';
+import { pickFromGallery } from '@/lib/image';
 import { formatDayMonth, todayIST } from '@/lib/ist';
 import { fetchMemberDetail } from '@/lib/queries/member-detail';
 import { fetchActivePlans } from '@/lib/queries/plans';
@@ -56,6 +58,8 @@ export default function EditMemberScreen() {
 
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [photoViewerOpen, setPhotoViewerOpen] = useState(false);
   const [previousPhotoUrl, setPreviousPhotoUrl] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -205,16 +209,14 @@ export default function EditMemberScreen() {
       : selectedPlan.price_without_trainer
     : 0;
   const paid = Math.max(0, Number(amountPaid) || 0);
-  const due = Math.max(0, total - paid);
 
   async function onGallery() {
     const uri = await pickFromGallery();
     if (uri) setPhotoUri(uri);
   }
 
-  async function onCapture() {
-    const uri = await capturePhoto();
-    if (uri) setPhotoUri(uri);
+  function onCapture() {
+    setCameraOpen(true);
   }
 
   function goNextFromPhoto() {
@@ -362,7 +364,11 @@ export default function EditMemberScreen() {
         {/* Step 0 — Photo */}
         {step === 0 ? (
           <View style={{ alignItems: 'center', paddingTop: 16 }}>
-            <View
+            <Pressable
+              onPress={() => {
+                if (photoUri) setPhotoViewerOpen(true);
+              }}
+              disabled={!photoUri}
               style={{
                 marginBottom: 24,
                 height: 224,
@@ -394,7 +400,7 @@ export default function EditMemberScreen() {
                   <Ionicons name="person" size={64} color={colors.muted} />
                 </View>
               )}
-            </View>
+            </Pressable>
 
             <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 20, color: colors.text }}>
               Profile photo
@@ -407,7 +413,9 @@ export default function EditMemberScreen() {
                 color: colors.muted,
               }}
             >
-              Update or clear the member photo
+              {photoUri
+                ? 'Tap photo to view · use buttons to change or remove'
+                : 'Update or clear the member photo'}
             </Text>
 
             <View
@@ -441,7 +449,7 @@ export default function EditMemberScreen() {
                     color: colors.text,
                   }}
                 >
-                  Gallery
+                  {photoUri ? 'Change' : 'Gallery'}
                 </Text>
               </Pressable>
 
@@ -468,13 +476,14 @@ export default function EditMemberScreen() {
                     color: colors.text,
                   }}
                 >
-                  Capture
+                  {photoUri ? 'Retake' : 'Capture'}
                 </Text>
               </Pressable>
 
               <Pressable
-                style={{ alignItems: 'center' }}
+                style={{ alignItems: 'center', opacity: photoUri ? 1 : 0.4 }}
                 onPress={() => setPhotoUri(null)}
+                disabled={!photoUri}
               >
                 <View
                   style={{
@@ -1076,16 +1085,7 @@ export default function EditMemberScreen() {
               placeholder="0"
               placeholderTextColor={colors.muted}
             />
-            <Text
-              style={{
-                marginBottom: 20,
-                fontFamily: 'Poppins_500Medium',
-                fontSize: 13,
-                color: colors.primary,
-              }}
-            >
-              Balance due {formatINR(due)}
-            </Text>
+            <View style={{ marginBottom: 20 }} />
 
             <Pressable
               onPress={() => void onSave()}
@@ -1109,6 +1109,30 @@ export default function EditMemberScreen() {
           </View>
         ) : null}
       </KeyboardAwareScrollView>
+
+      <SquareCameraModal
+        visible={cameraOpen}
+        onClose={() => setCameraOpen(false)}
+        onCaptured={(uri) => {
+          setPhotoUri(uri);
+          setCameraOpen(false);
+        }}
+      />
+
+      <ProfilePhotoViewer
+        visible={photoViewerOpen}
+        uri={photoUri}
+        onClose={() => setPhotoViewerOpen(false)}
+        onReplace={(source) => {
+          setPhotoViewerOpen(false);
+          if (source === 'camera') setCameraOpen(true);
+          else void onGallery();
+        }}
+        onRemove={() => {
+          setPhotoUri(null);
+          setPhotoViewerOpen(false);
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -1127,3 +1151,4 @@ function FieldLabel({ children, color }: { children: string; color: string }) {
     </Text>
   );
 }
+

@@ -22,8 +22,8 @@ import { useUiStore } from '@/store/ui-store';
 
 const TABS = [
   { key: 'expiry', label: 'Expiry' },
-  { key: 'due', label: 'Due' },
   { key: 'receipt', label: 'Receipt' },
+  { key: 'birthday', label: 'Birthday' },
 ] as const;
 
 const VARS = ['{name}', '{date}', '{amount}', '{plan}'] as const;

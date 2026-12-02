@@ -123,7 +123,7 @@ export default function MoreScreen() {
             iconColor="#25D366"
             iconBg="rgba(37,211,102,0.15)"
             title="WhatsApp Templates"
-            subtitle="Expiry, due & receipt messages"
+            subtitle="Expiry, receipt & birthday messages"
             onPress={() => router.push('/whatsapp-templates')}
           />
           <SettingsRow

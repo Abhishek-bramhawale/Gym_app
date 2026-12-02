@@ -28,15 +28,24 @@ type MemberRow = {
   id: string;
   full_name: string;
   dob: string | null;
+  joining_date: string | null;
+  created_at: string;
 };
+
+/** Flat grace for unpaid new joiners — matches app NEW_MEMBER_GRACE_MONTHS. */
+const NEW_MEMBER_GRACE_MONTHS = 1;
+
+function addMonthsISO(isoDate: string, months: number): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  date.setUTCMonth(date.getUTCMonth() + months);
+  return date.toISOString().slice(0, 10);
+}
 
 type PaymentRow = {
   id: string;
   member_id: string;
   end_date: string | null;
-  due_amount: number | null;
-  amount_paid: number | null;
-  final_amount: number | null;
   created_at: string;
 };
 
@@ -47,7 +56,6 @@ const DEFAULT_PREFS: Required<
     | 'expiring_3_days'
     | 'expiring_7_days'
     | 'expired_not_renewed'
-    | 'payment_due'
     | 'member_birthday'
   >
 > = {
@@ -55,7 +63,6 @@ const DEFAULT_PREFS: Required<
   expiring_3_days: true,
   expiring_7_days: true,
   expired_not_renewed: true,
-  payment_due: true,
   member_birthday: true,
 };
 
@@ -87,14 +94,6 @@ function istDayBounds(isoDate: string): { startUtc: string; endUtc: string } {
   return { startUtc, endUtc };
 }
 
-function formatINR(n: number) {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 0,
-  }).format(n);
-}
-
 function monthDay(isoDate: string): string {
   return isoDate.slice(5, 10); // MM-DD
 }
@@ -118,15 +117,6 @@ function latestPaymentByMember(payments: PaymentRow[]): Map<string, PaymentRow> 
     } else if (!p.end_date && !prev.end_date && p.created_at > prev.created_at) {
       map.set(p.member_id, p);
     }
-  }
-  return map;
-}
-
-function latestAnyPaymentByMember(payments: PaymentRow[]): Map<string, PaymentRow> {
-  const map = new Map<string, PaymentRow>();
-  for (const p of payments) {
-    const prev = map.get(p.member_id);
-    if (!prev || p.created_at > prev.created_at) map.set(p.member_id, p);
   }
   return map;
 }
@@ -274,10 +264,8 @@ Deno.serve(async (req) => {
     // --- Load members + payments ---
     const [{ data: members, error: membersError }, { data: payments, error: paymentsError }] =
       await Promise.all([
-        supabase.from('members').select('id, full_name, dob'),
-        supabase
-          .from('payments')
-          .select('id, member_id, end_date, due_amount, amount_paid, final_amount, created_at'),
+        supabase.from('members').select('id, full_name, dob, joining_date, created_at'),
+        supabase.from('payments').select('id, member_id, end_date, created_at'),
       ]);
 
     if (membersError) throw membersError;
@@ -287,18 +275,17 @@ Deno.serve(async (req) => {
     const paymentList = (payments ?? []) as PaymentRow[];
     const membersById = new Map(memberList.map((m) => [m.id, m]));
     const latestPlan = latestPaymentByMember(paymentList.filter((p) => !!p.end_date));
-    const latestAny = latestAnyPaymentByMember(paymentList);
+    const membersWithAnyPayment = new Set(paymentList.map((p) => p.member_id));
 
     const inserted: Record<string, number> = {
       expiring_today: 0,
       expiring_3d: 0,
       expiring_7d: 0,
       expired: 0,
-      due_payment: 0,
       birthday: 0,
     };
 
-    // --- Expiry + expired events ---
+    // --- Expiry + expired events (members with a plan payment end_date) ---
     for (const [memberId, payment] of latestPlan) {
       const member = membersById.get(memberId);
       if (!member || !payment.end_date) continue;
@@ -355,7 +342,7 @@ Deno.serve(async (req) => {
             type: 'expired',
             member_id: memberId,
             title: 'Membership expired',
-            body: `${name}'s membership expired yesterday and has not been renewed`,
+            body: `${name}'s membership expired yesterday`,
           },
           today
         );
@@ -363,24 +350,28 @@ Deno.serve(async (req) => {
       }
     }
 
-    // --- Due payments ---
-    if (prefs.payment_due) {
-      for (const [memberId, payment] of latestAny) {
-        const due = Number(payment.due_amount ?? 0);
-        if (due <= 0) continue;
-        const member = membersById.get(memberId);
-        if (!member) continue;
+    // --- Unpaid members past New grace (first day only) ---
+    // Within grace + zero payments → New (silent). After grace → Expired one-shot.
+    if (prefs.expired_not_renewed) {
+      for (const member of memberList) {
+        if (membersWithAnyPayment.has(member.id)) continue;
+        const joining = member.joining_date ?? member.created_at.slice(0, 10);
+        if (!joining) continue;
+        const graceEnd = addMonthsISO(joining, NEW_MEMBER_GRACE_MONTHS);
+        const firstExpiredDay = addDaysISO(graceEnd, 1);
+        if (today !== firstExpiredDay) continue;
+
         const ok = await insertNotification(
           supabase,
           {
-            type: 'due_payment',
-            member_id: memberId,
-            title: 'Payment due',
-            body: `${member.full_name} has ${formatINR(due)} outstanding`,
+            type: 'expired',
+            member_id: member.id,
+            title: 'Membership expired',
+            body: `${member.full_name}'s signup window ended with no payment recorded`,
           },
           today
         );
-        if (ok) inserted.due_payment += 1;
+        if (ok) inserted.expired += 1;
       }
     }
 

@@ -16,9 +16,16 @@ type Props = {
 export function MemberCard({ member }: Props) {
   const router = useRouter();
   const { colors } = useAppTheme();
-  const showActions = member.status === 'active' || member.status === 'expiring';
+  const showActions =
+    member.status === 'active' ||
+    member.status === 'expiring' ||
+    member.status === 'expired' ||
+    member.status === 'new';
   const showStatus =
-    member.status === 'active' || member.status === 'expiring' || member.status === 'expired';
+    member.status === 'new' ||
+    member.status === 'active' ||
+    member.status === 'expiring' ||
+    member.status === 'expired';
 
   return (
     <Pressable

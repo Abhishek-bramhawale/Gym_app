@@ -13,6 +13,7 @@ export type ThemeColors = {
   statusActive: string;
   statusExpiring: string;
   statusExpired: string;
+  statusNew: string;
 };
 
 export type ThemePresetId =
@@ -55,6 +56,7 @@ function makePreset(
       statusActive: '#22C55E',
       statusExpiring: '#F59E0B',
       statusExpired: '#E0301E',
+      statusNew: '#3B82F6',
     },
     dark: {
       bg: extras?.darkBg ?? '#000000',
@@ -69,6 +71,7 @@ function makePreset(
       statusActive: '#22C55E',
       statusExpiring: '#F59E0B',
       statusExpired: '#E0301E',
+      statusNew: '#3B82F6',
     },
   };
 }

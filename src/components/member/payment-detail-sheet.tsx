@@ -95,7 +95,6 @@ export function PaymentDetailSheet({ visible, payment, member, onClose, onDelete
   if (!payment) return null;
 
   const validTill = payment.end_date ? formatDayMonth(payment.end_date) : '—';
-  const due = Number(payment.due_amount ?? 0);
 
   function confirmDelete() {
     Alert.alert(
@@ -131,28 +130,23 @@ export function PaymentDetailSheet({ visible, payment, member, onClose, onDelete
           <Row
             label="Valid till"
             value={validTill}
-            last={!payment.payment_mode && !payment.start_date && !payment.notes && due <= 0}
+            last={!payment.payment_mode && !payment.start_date && !payment.notes}
           />
           {payment.payment_mode ? (
             <Row
               label="Mode"
               value={payment.payment_mode.toUpperCase()}
-              last={!payment.start_date && !payment.notes && due <= 0}
+              last={!payment.start_date && !payment.notes}
             />
           ) : null}
           {payment.start_date ? (
             <Row
               label="Start"
               value={formatDayMonth(payment.start_date)}
-              last={!payment.notes && due <= 0}
+              last={!payment.notes}
             />
           ) : null}
-          {payment.notes ? (
-            <Row label="Note" value={payment.notes} last={due <= 0} />
-          ) : null}
-          {due > 0 ? (
-            <Row label="Due" value={formatINR(due)} valueColor="#E0301E" last />
-          ) : null}
+          {payment.notes ? <Row label="Note" value={payment.notes} last /> : null}
         </View>
 
         <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>

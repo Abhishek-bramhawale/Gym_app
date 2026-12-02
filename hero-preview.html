@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hero vs mock</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #e8e8ec; font-family: system-ui, sans-serif; padding: 20px; }
+    .row { display: flex; flex-wrap: wrap; gap: 28px; justify-content: center; align-items: flex-start; }
+    .col { width: 390px; }
+    h2 { font-size: 13px; color: #555; margin: 0 0 10px; font-weight: 600; }
+    .phone {
+      width: 390px; background: #f0f0f3; border-radius: 12px; overflow: hidden;
+      padding-bottom: 28px; box-shadow: 0 8px 24px rgba(0,0,0,.12);
+    }
+    .banner-wrap { position: relative; height: 171px; }
+    .banner-wrap svg { display: block; }
+    .topbar {
+      position: absolute; left: 0; right: 0; top: 0; z-index: 1;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 42px 16px 0;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; color: #fff; font-weight: 700; font-size: 16px; letter-spacing: .4px; }
+    .logo { width: 42px; height: 42px; border-radius: 21px; background: #111; border: 1px solid #333; }
+    .actions { display: flex; gap: 8px; align-items: center; }
+    .icon {
+      width: 40px; height: 40px; border-radius: 20px;
+      border: 1.5px solid rgba(255,255,255,.28); background: rgba(255,255,255,.08);
+      display: grid; place-items: center; color: #fff; font-size: 16px; position: relative;
+    }
+    .badge {
+      position: absolute; right: -3px; top: -3px; min-width: 18px; height: 18px; padding: 0 4px;
+      border-radius: 999px; background: #e0301e; border: 1.5px solid #1a0808;
+      color: #fff; font-size: 9px; font-weight: 600; display: grid; place-items: center;
+    }
+    .avatar { width: 40px; height: 40px; border-radius: 20px; border: 2px solid #fff; background: #444; }
+    .card {
+      position: relative; z-index: 2; margin: -53px 8px 0; background: #fff; border-radius: 22px;
+      padding: 13px 16px; display: flex; align-items: center; gap: 12px;
+      box-shadow: 0 5px 14px rgba(0,0,0,.16); font-weight: 600; font-size: 15px; color: #1a1a1a;
+    }
+    .moon {
+      width: 42px; height: 42px; border-radius: 21px; background: #7c6cf0;
+      display: grid; place-items: center; color: #fff; font-size: 20px;
+    }
+    .mock img { width: 390px; height: auto; border-radius: 12px; display: block; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+  </style>
+</head>
+<body>
+  <div class="row">
+    <div class="col">
+      <h2>OUR BUILD — 8% gentle arc</h2>
+      <div class="phone">
+        <div class="banner-wrap">
+          <svg width="390" height="171" viewBox="0 0 390 171">
+            <defs>
+              <linearGradient id="g" x1="0%" y1="30%" x2="100%" y2="70%">
+                <stop offset="0%" stop-color="#0A0A0A" />
+                <stop offset="25%" stop-color="#1A0A0A" />
+                <stop offset="50%" stop-color="#8B1519" />
+                <stop offset="75%" stop-color="#C41E12" />
+                <stop offset="100%" stop-color="#E83320" />
+              </linearGradient>
+            </defs>
+            <path d="M0,0 L390,0 L390,140 A195 31 0 0 1 0,140 Z" fill="url(#g)" />
+            <g opacity="0.4">
+              <path d="M0 77 C62 51, 94 106, 148 82 C94 123, 39 143, 0 162 Z" fill="#000" />
+              <path d="M164 86 C226 48, 281 110, 343 62 C367 44, 382 78, 390 55 L390 171 L187 171 C164 127, 148 103, 164 86 Z" fill="#000" />
+              <path d="M195 45 C250 21, 312 58, 370 27 C320 55, 242 65, 203 55 Z" fill="#120404" />
+            </g>
+            <path d="M172 72 C234 48, 296 85, 374 51" stroke="rgba(0,0,0,0.35)" stroke-width="2" fill="none" />
+            <path d="M203 99 C265 79, 328 117, 390 85" stroke="rgba(0,0,0,0.28)" stroke-width="1.5" fill="none" />
+          </svg>
+          <div class="topbar">
+            <div class="brand"><div class="logo"></div>HI-FI FITNESS</div>
+            <div class="actions">
+              <div class="icon">☾</div>
+              <div class="icon">🔔<span class="badge">12</span></div>
+              <div class="avatar"></div>
+            </div>
+          </div>
+        </div>
+        <div class="card"><div class="moon">☾</div>Good evening, Owner</div>
+      </div>
+    </div>
+
+    <div class="col mock">
+      <h2>TARGET MOCK</h2>
+      <img src="./assets-mock-header.png" alt="mock" />
+    </div>
+  </div>
+</body>
+</html>

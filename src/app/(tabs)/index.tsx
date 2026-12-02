@@ -5,13 +5,12 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, Text, View, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { DashboardHero } from '@/components/home/dashboard-hero';
 import { ProgressRing } from '@/components/home/progress-ring';
 import { RevenueChart } from '@/components/home/revenue-chart';
 import { MemberAvatar } from '@/components/members/member-avatar';
-import { AppHeader } from '@/components/ui/app-header';
 import { openWhatsApp } from '@/lib/contact';
 import { formatINR } from '@/lib/format';
-import { greetingIST } from '@/lib/ist';
 import { fetchDashboardStats } from '@/lib/queries/gym-data';
 import { useAppTheme } from '@/lib/theme-context';
 
@@ -59,8 +58,6 @@ function StatCard({
 export default function HomeScreen() {
   const router = useRouter();
   const { colors, isDark } = useAppTheme();
-  const greeting = greetingIST();
-  const showSun = greeting !== 'Good evening';
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['dashboard-stats'],
@@ -96,9 +93,12 @@ export default function HomeScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: isDark ? colors.bg : '#FFFFFF' }}
+      edges={[]}
+    >
       <ScrollView
-        style={{ flex: 1 }}
+        style={{ flex: 1, backgroundColor: isDark ? colors.bg : '#FFFFFF' }}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -110,22 +110,7 @@ export default function HomeScreen() {
           />
         }
       >
-        <AppHeader />
-
-        <View
-          className="mb-3 flex-row items-center gap-3 rounded-3xl px-3 py-3"
-          style={{ backgroundColor: colors.card }}
-        >
-          <View
-            className="h-10 w-10 items-center justify-center rounded-xl"
-            style={{ backgroundColor: showSun ? '#FBBF24' : '#818CF8' }}
-          >
-            <Ionicons name={showSun ? 'sunny' : 'moon'} size={20} color="#FFFFFF" />
-          </View>
-          <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 15, color: colors.text }}>
-            {greeting}, Owner
-          </Text>
-        </View>
+        <DashboardHero />
 
         {isLoading ? (
           <View className="mt-20 items-center">
@@ -189,13 +174,13 @@ export default function HomeScreen() {
 
               <Pressable
                 onPress={goMembers}
-                style={{ width: 104, alignItems: 'center', justifyContent: 'center' }}
+                style={{ width: 124, alignItems: 'center', justifyContent: 'center' }}
               >
                 <ProgressRing
                   percent={data.activePercent}
                   active={data.active}
                   total={data.total}
-                  size={104}
+                  size={124}
                 />
               </Pressable>
 

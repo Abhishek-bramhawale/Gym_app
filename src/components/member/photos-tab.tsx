@@ -295,13 +295,15 @@ export function PhotosTab({ member }: Props) {
           >
             Member since{' '}
             {formatDayMonth(member.joining_date ?? member.created_at.slice(0, 10))} ·{' '}
-            {member.status === 'active'
-              ? 'Active'
-              : member.status === 'expiring'
-                ? 'Expiring'
-                : member.status === 'expired'
-                  ? 'Expired'
-                  : 'No plan'}
+            {member.status === 'new'
+              ? 'New'
+              : member.status === 'active'
+                ? 'Active'
+                : member.status === 'expiring'
+                  ? 'Expiring'
+                  : member.status === 'expired'
+                    ? 'Expired'
+                    : 'No plan'}
           </Text>
         </View>
       </View>

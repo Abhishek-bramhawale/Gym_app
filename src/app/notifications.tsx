@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -18,6 +18,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { NotificationActionSheet } from '@/components/notifications/notification-action-sheet';
 import { formatRelativeTime } from '@/lib/format';
 import {
   deleteNotification,
@@ -46,32 +47,11 @@ function typeMeta(type: NotificationType): {
     case 'expiring_7d':
       return { icon: 'time', color: '#F59E0B' };
     case 'due_payment':
-      return { icon: 'cash', color: '#2563EB' };
+      return { icon: 'notifications', color: '#6B7280' };
     case 'birthday':
       return { icon: 'gift', color: '#22C55E' };
     default:
       return { icon: 'notifications', color: '#6B7280' };
-  }
-}
-
-function navigateFor(notification: AppNotification, router: ReturnType<typeof useRouter>) {
-  if (notification.member_id) {
-    router.push(`/member/${notification.member_id}` as `/member/${string}`);
-    return;
-  }
-
-  if (
-    notification.type === 'expiring_today' ||
-    notification.type === 'expiring_3d' ||
-    notification.type === 'expiring_7d' ||
-    notification.type === 'expired'
-  ) {
-    router.push({ pathname: '/(tabs)/members', params: { status: 'expiring' } });
-    return;
-  }
-
-  if (notification.type === 'due_payment') {
-    router.push('/(tabs)/payments');
   }
 }
 
@@ -256,6 +236,7 @@ export default function NotificationsScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { colors } = useAppTheme();
+  const [active, setActive] = useState<AppNotification | null>(null);
 
   const { data = [], isLoading, error, refetch, isRefetching } = useQuery({
     queryKey: notificationKeys.list,
@@ -301,10 +282,10 @@ export default function NotificationsScreen() {
       try {
         await markOne.mutateAsync(item.id);
       } catch {
-        // still navigate even if mark-read fails
+        // still open actions even if mark-read fails
       }
     }
-    navigateFor(item, router);
+    setActive(item);
   }
 
   return (
@@ -415,6 +396,12 @@ export default function NotificationsScreen() {
           )}
         />
       )}
+
+      <NotificationActionSheet
+        notification={active}
+        visible={!!active}
+        onClose={() => setActive(null)}
+      />
     </SafeAreaView>
   );
 }

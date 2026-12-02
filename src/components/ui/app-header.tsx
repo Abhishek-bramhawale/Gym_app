@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
-import { useEffect } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { ensureNotificationsRealtime } from '@/lib/notifications-realtime';
+import { loadOwnerProfile } from '@/lib/owner-profile';
 import { fetchUnreadCount, notificationKeys } from '@/lib/queries/notifications';
 import { useAppTheme } from '@/lib/theme-context';
 
@@ -13,6 +14,7 @@ export function AppHeader() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { colors, isDark, toggleTheme } = useAppTheme();
+  const [avatarUri, setAvatarUri] = useState<string | null>(null);
 
   const { data: unread = 0 } = useQuery({
     queryKey: notificationKeys.unreadCount,
@@ -20,9 +22,20 @@ export function AppHeader() {
     staleTime: 30_000,
   });
 
+  const refreshAvatar = useCallback(async () => {
+    const profile = await loadOwnerProfile();
+    setAvatarUri(profile.photoUri);
+  }, []);
+
   useEffect(() => {
     ensureNotificationsRealtime(queryClient);
   }, [queryClient]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void refreshAvatar();
+    }, [refreshAvatar])
+  );
 
   const badgeLabel = unread > 99 ? '99+' : String(unread);
 
@@ -53,7 +66,11 @@ export function AppHeader() {
           className="h-10 w-10 items-center justify-center rounded-full"
           style={{ backgroundColor: colors.elevated }}
         >
-          <Ionicons name={isDark ? 'sunny-outline' : 'moon-outline'} size={20} color={colors.text} />
+          <Ionicons
+            name={isDark ? 'sunny-outline' : 'moon-outline'}
+            size={20}
+            color={colors.text}
+          />
         </Pressable>
 
         <Pressable
@@ -80,11 +97,19 @@ export function AppHeader() {
           ) : null}
         </Pressable>
 
-        <Image
-          source={require('@/assets/images/owner-avatar.jpg')}
-          style={{ width: 40, height: 40, borderRadius: 20 }}
-          contentFit="cover"
-        />
+        <Pressable
+          onPress={() => router.push('/owner-profile')}
+          accessibilityRole="button"
+          accessibilityLabel="Owner profile"
+        >
+          <Image
+            source={
+              avatarUri ? { uri: avatarUri } : require('@/assets/images/owner-avatar.jpg')
+            }
+            style={{ width: 40, height: 40, borderRadius: 20 }}
+            contentFit="cover"
+          />
+        </Pressable>
       </View>
     </View>
   );

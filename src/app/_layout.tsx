@@ -122,6 +122,8 @@ function RootNavigator() {
             <Stack.Screen name="whatsapp-templates" />
             <Stack.Screen name="plans-pricing" />
             <Stack.Screen name="edit-gym-profile" />
+            <Stack.Screen name="change-password" />
+            <Stack.Screen name="owner-profile" />
           </Stack>
           <AppToast />
         </>

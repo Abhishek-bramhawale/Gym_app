@@ -3,19 +3,31 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useNavigation, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { ActivityIndicator, Platform, Switch, Text, TextInput, View, Pressable } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  BackHandler,
+  Platform,
+  Switch,
+  Text,
+  TextInput,
+  View,
+  Pressable,
+} from 'react-native';
 
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { z } from 'zod';
 
+import { SquareCameraModal } from '@/components/add-member/square-camera-modal';
 import { StepIndicator } from '@/components/add-member/step-indicator';
+import { ProfilePhotoViewer } from '@/components/member/profile-photo-viewer';
 import { formatDayMonth, todayIST } from '@/lib/ist';
-import { capturePhoto, pickFromGallery } from '@/lib/image';
-import { createMemberWithPlan } from '@/lib/queries/create-member';
+import { pickFromGallery } from '@/lib/image';
+import { createMember } from '@/lib/queries/create-member';
 import { fetchActivePlans } from '@/lib/queries/plans';
 import { useAppTheme } from '@/lib/theme-context';
 import { useUiStore } from '@/store/ui-store';
@@ -48,18 +60,22 @@ function formatINR(n: number) {
 
 export default function AddMemberScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
   const queryClient = useQueryClient();
   const { colors, isDark } = useAppTheme();
   const showToast = useUiStore((s) => s.showToast);
+  const allowLeaveRef = useRef(false);
+  const dirtyRef = useRef(false);
 
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [photoViewerOpen, setPhotoViewerOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showDobPicker, setShowDobPicker] = useState(false);
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [withTrainer, setWithTrainer] = useState(false);
-  const [amountPaid, setAmountPaid] = useState('0');
   const [saving, setSaving] = useState(false);
 
   const form = useForm<DetailsForm>({
@@ -81,6 +97,109 @@ export default function AddMemberScreen() {
   const phone = form.watch('phone');
   const joiningDate = form.watch('joining_date');
   const fullName = form.watch('full_name');
+  const whatsapp = form.watch('whatsapp');
+  const gender = form.watch('gender');
+  const batch = form.watch('batch');
+  const dob = form.watch('dob');
+  const address = form.watch('address');
+
+  const hasEnteredData = useMemo(() => {
+    if (photoUri) return true;
+    if ((fullName ?? '').trim()) return true;
+    if ((phone ?? '').trim()) return true;
+    if (!sameAsPhone && (whatsapp ?? '').trim()) return true;
+    if (gender) return true;
+    if (batch) return true;
+    if (dob) return true;
+    if ((address ?? '').trim()) return true;
+    if (joiningDate && joiningDate !== todayIST()) return true;
+    if (selectedPlanId) return true;
+    if (withTrainer) return true;
+    if (step > 0) return true; // moved past photo = treat as started
+    return false;
+  }, [
+    photoUri,
+    fullName,
+    phone,
+    sameAsPhone,
+    whatsapp,
+    gender,
+    batch,
+    dob,
+    address,
+    joiningDate,
+    selectedPlanId,
+    withTrainer,
+    step,
+  ]);
+
+  // Keep ref in sync during render so back handlers always see latest dirty state
+  dirtyRef.current = hasEnteredData;
+
+  useEffect(() => {
+    allowLeaveRef.current = false;
+  }, []);
+
+  const leaveScreen = useCallback(() => {
+    allowLeaveRef.current = true;
+    if (navigation.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(tabs)');
+    }
+  }, [navigation, router]);
+
+  const requestLeave = useCallback(() => {
+    if (allowLeaveRef.current) {
+      leaveScreen();
+      return;
+    }
+    if (!dirtyRef.current) {
+      leaveScreen();
+      return;
+    }
+    Alert.alert('Discard member?', 'You have entered details. Leave without saving?', [
+      { text: 'Keep editing', style: 'cancel' },
+      {
+        text: 'Discard',
+        style: 'destructive',
+        onPress: () => leaveScreen(),
+      },
+    ]);
+  }, [leaveScreen]);
+
+  // Intercept Android hardware back (header back uses requestLeave directly)
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (cameraOpen || photoViewerOpen) return false;
+      requestLeave();
+      return true;
+    });
+    return () => sub.remove();
+  }, [cameraOpen, photoViewerOpen, requestLeave]);
+
+  // Intercept stack pop / iOS swipe-back
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('beforeRemove', (e) => {
+      if (allowLeaveRef.current) return;
+      if (!dirtyRef.current) return;
+      e.preventDefault();
+      Alert.alert('Discard member?', 'You have entered details. Leave without saving?', [
+        { text: 'Keep editing', style: 'cancel' },
+        {
+          text: 'Discard',
+          style: 'destructive',
+          onPress: () => {
+            allowLeaveRef.current = true;
+            const action = e.data?.action;
+            if (action) navigation.dispatch(action);
+            else leaveScreen();
+          },
+        },
+      ]);
+    });
+    return unsubscribe;
+  }, [navigation, leaveScreen]);
 
   const { data: plans = [], isLoading: plansLoading } = useQuery({
     queryKey: ['plans-active'],
@@ -92,22 +211,19 @@ export default function AddMemberScreen() {
     [plans, selectedPlanId]
   );
 
-  const total = selectedPlan
+  const planPrice = selectedPlan
     ? withTrainer
       ? selectedPlan.price_with_trainer
       : selectedPlan.price_without_trainer
     : 0;
-  const paid = Math.max(0, Number(amountPaid) || 0);
-  const due = Math.max(0, total - paid);
 
   async function onGallery() {
     const uri = await pickFromGallery();
     if (uri) setPhotoUri(uri);
   }
 
-  async function onCapture() {
-    const uri = await capturePhoto();
-    if (uri) setPhotoUri(uri);
+  function onCapture() {
+    setCameraOpen(true);
   }
 
   async function goDetails() {
@@ -116,9 +232,25 @@ export default function AddMemberScreen() {
 
   async function goPlan() {
     const ok = await form.trigger(['full_name', 'phone']);
-    if (!ok) return;
+    if (!ok) {
+      setStep(1);
+      return;
+    }
     if (sameAsPhone) form.setValue('whatsapp', phone);
     setStep(2);
+  }
+
+  async function onStepPress(index: 0 | 1 | 2) {
+    if (index === step) return;
+    if (index === 0) {
+      setStep(0);
+      return;
+    }
+    if (index === 1) {
+      setStep(1);
+      return;
+    }
+    await goPlan();
   }
 
   async function onSave() {
@@ -130,7 +262,7 @@ export default function AddMemberScreen() {
     const values = form.getValues();
     setSaving(true);
     try {
-      const memberId = await createMemberWithPlan({
+      const memberId = await createMember({
         full_name: values.full_name,
         phone: values.phone,
         whatsapp: values.sameAsPhone ? values.phone : values.whatsapp || values.phone,
@@ -142,11 +274,11 @@ export default function AddMemberScreen() {
         photoUri,
         plan: selectedPlan,
         with_trainer: withTrainer,
-        amount_paid: paid,
       });
 
       await queryClient.invalidateQueries({ queryKey: ['members-enriched'] });
       await queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
+      allowLeaveRef.current = true;
       router.replace(`/member/${memberId}` as `/member/${string}`);
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Could not save member';
@@ -163,7 +295,7 @@ export default function AddMemberScreen() {
     <SafeAreaView className="flex-1 bg-app-bg dark:bg-dark-bg">
       <View className="flex-row items-center gap-3 px-4 pb-2 pt-1">
         <Pressable
-          onPress={() => (step === 0 ? router.back() : setStep((step - 1) as 0 | 1 | 2))}
+          onPress={requestLeave}
           className="h-10 w-10 items-center justify-center rounded-xl bg-app-chip dark:bg-dark-elevated"
         >
           <Ionicons name="arrow-back" size={20} color={isDark ? '#FFF' : '#1A1A1A'} />
@@ -180,11 +312,11 @@ export default function AddMemberScreen() {
         className="flex-1 px-4"
         contentContainerStyle={{ paddingBottom: 28 }}
       >
-        <StepIndicator step={step} />
+        <StepIndicator step={step} onStepPress={(index) => void onStepPress(index)} />
 
         {step === 0 ? (
           <View className="items-center pt-4">
-            <View
+            <Pressable
               className="mb-6 h-56 w-56 items-center justify-center rounded-full"
               style={{
                 borderWidth: 4,
@@ -193,6 +325,10 @@ export default function AddMemberScreen() {
                 shadowOpacity: 0.55,
                 shadowRadius: 18,
               }}
+              onPress={() => {
+                if (photoUri) setPhotoViewerOpen(true);
+              }}
+              disabled={!photoUri}
             >
               {photoUri ? (
                 <Image
@@ -205,7 +341,7 @@ export default function AddMemberScreen() {
                   <Ionicons name="person" size={64} color="#9CA3AF" />
                 </View>
               )}
-            </View>
+            </Pressable>
             <Text
               className="text-xl text-app-text dark:text-white"
               style={{ fontFamily: 'Poppins_700Bold' }}
@@ -216,7 +352,9 @@ export default function AddMemberScreen() {
               className="mt-1 text-sm text-app-muted dark:text-dark-muted"
               style={{ fontFamily: 'Poppins_400Regular' }}
             >
-              Make sure the face is clearly visible
+              {photoUri
+                ? 'Tap photo to view · use buttons to change or remove'
+                : 'Make sure the face is clearly visible'}
             </Text>
 
             <View className="mt-10 w-full flex-row items-end justify-between px-4">
@@ -228,7 +366,7 @@ export default function AddMemberScreen() {
                   className="mt-2 text-xs text-app-text dark:text-white"
                   style={{ fontFamily: 'Poppins_500Medium' }}
                 >
-                  Gallery
+                  {photoUri ? 'Change' : 'Gallery'}
                 </Text>
               </Pressable>
 
@@ -243,21 +381,35 @@ export default function AddMemberScreen() {
                   className="mt-2 text-xs text-app-text dark:text-white"
                   style={{ fontFamily: 'Poppins_500Medium' }}
                 >
-                  Capture
+                  {photoUri ? 'Retake' : 'Capture'}
                 </Text>
               </Pressable>
 
-              <Pressable className="items-center" onPress={goDetails}>
-                <View className="h-14 w-14 items-center justify-center rounded-full bg-app-chip dark:bg-dark-elevated">
-                  <Ionicons name="arrow-forward" size={22} color={isDark ? '#FFF' : '#1A1A1A'} />
-                </View>
-                <Text
-                  className="mt-2 text-xs text-app-text dark:text-white"
-                  style={{ fontFamily: 'Poppins_500Medium' }}
-                >
-                  Skip
-                </Text>
-              </Pressable>
+              {photoUri ? (
+                <Pressable className="items-center" onPress={() => setPhotoUri(null)}>
+                  <View className="h-14 w-14 items-center justify-center rounded-full bg-app-chip dark:bg-dark-elevated">
+                    <Ionicons name="trash-outline" size={22} color={colors.primary} />
+                  </View>
+                  <Text
+                    className="mt-2 text-xs text-app-text dark:text-white"
+                    style={{ fontFamily: 'Poppins_500Medium' }}
+                  >
+                    Remove
+                  </Text>
+                </Pressable>
+              ) : (
+                <Pressable className="items-center" onPress={goDetails}>
+                  <View className="h-14 w-14 items-center justify-center rounded-full bg-app-chip dark:bg-dark-elevated">
+                    <Ionicons name="arrow-forward" size={22} color={isDark ? '#FFF' : '#1A1A1A'} />
+                  </View>
+                  <Text
+                    className="mt-2 text-xs text-app-text dark:text-white"
+                    style={{ fontFamily: 'Poppins_500Medium' }}
+                  >
+                    Skip
+                  </Text>
+                </Pressable>
+              )}
             </View>
 
             {photoUri ? (
@@ -569,9 +721,9 @@ export default function AddMemberScreen() {
                 >
                   {fullName || 'New member'}
                 </Text>
-                <View className="mt-1 self-start rounded-full bg-amber-500/20 px-2.5 py-1">
-                  <Text className="text-[11px] text-amber-500" style={{ fontFamily: 'Poppins_500Medium' }}>
-                    Member • New
+                <View className="mt-1 self-start rounded-full px-2.5 py-1" style={{ backgroundColor: `${colors.statusNew}33` }}>
+                  <Text className="text-[11px]" style={{ fontFamily: 'Poppins_500Medium', color: colors.statusNew }}>
+                    New member
                   </Text>
                 </View>
               </View>
@@ -681,32 +833,21 @@ export default function AddMemberScreen() {
               </View>
               <View className="flex-row justify-between">
                 <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_700Bold' }}>
-                  Total
+                  Plan price
                 </Text>
                 <Text style={{ fontFamily: 'Poppins_700Bold', color: colors.primary }}>
-                  {formatINR(total)}
+                  {formatINR(planPrice)}
                 </Text>
               </View>
+              <Text
+                className="mt-3 text-xs text-app-muted dark:text-dark-muted"
+                style={{ fontFamily: 'Poppins_400Regular' }}
+              >
+                No payment is created yet. Add a payment later from the member profile.
+              </Text>
             </View>
 
-            <Text className={labelClass} style={{ fontFamily: 'Poppins_500Medium' }}>
-              Amount paid
-            </Text>
-            <TextInput
-              className={`${inputBg} mb-2 text-base text-app-text dark:text-white`}
-              style={{ fontFamily: 'Poppins_500Medium' }}
-              keyboardType="numeric"
-              value={amountPaid}
-              onChangeText={setAmountPaid}
-              placeholder="0"
-              placeholderTextColor="#9CA3AF"
-            />
-            <Text
-              className="mb-5 text-sm"
-              style={{ fontFamily: 'Poppins_500Medium', color: colors.primary }}
-            >
-              Balance due {formatINR(due)}
-            </Text>
+            <View className="mb-5" />
 
             <Pressable
               className="items-center rounded-full py-3.5"
@@ -725,6 +866,30 @@ export default function AddMemberScreen() {
           </View>
         ) : null}
       </KeyboardAwareScrollView>
+
+      <SquareCameraModal
+        visible={cameraOpen}
+        onClose={() => setCameraOpen(false)}
+        onCaptured={(uri) => {
+          setPhotoUri(uri);
+          setCameraOpen(false);
+        }}
+      />
+
+      <ProfilePhotoViewer
+        visible={photoViewerOpen}
+        uri={photoUri}
+        onClose={() => setPhotoViewerOpen(false)}
+        onReplace={(source) => {
+          setPhotoViewerOpen(false);
+          if (source === 'camera') setCameraOpen(true);
+          else void onGallery();
+        }}
+        onRemove={() => {
+          setPhotoUri(null);
+          setPhotoViewerOpen(false);
+        }}
+      />
     </SafeAreaView>
   );
 }

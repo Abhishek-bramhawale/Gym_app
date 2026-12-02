@@ -220,13 +220,13 @@ export function DraggableBottomSheet({
       keyboardDismissMode="interactive"
       showsVerticalScrollIndicator={false}
       bounces={false}
-      style={footer ? { flexGrow: 0, flexShrink: 1 } : undefined}
-      contentContainerStyle={{ paddingBottom: footer ? 4 : 8 }}
+      style={[{ width: '100%' }, footer ? { flexGrow: 0, flexShrink: 1 } : null]}
+      contentContainerStyle={{ width: '100%', paddingBottom: footer ? 4 : 8 }}
     >
       {children}
     </ScrollView>
   ) : (
-    children
+    <View style={{ width: '100%' }}>{children}</View>
   );
 
   // When keyboard is open the sheet is already lifted — use tight bottom padding
@@ -282,6 +282,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#000000',
   },
   sheet: {
+    width: '100%',
+    alignSelf: 'stretch',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 20,

@@ -132,7 +132,6 @@ export default function ReceiptScreen() {
   const receiptDate = data.payment_date
     ? formatDayMonth(data.payment_date)
     : formatDayMonth(data.created_at.slice(0, 10));
-  const due = Number(data.due_amount ?? 0);
   const mode = data.payment_mode ? data.payment_mode.toUpperCase() : null;
 
   return (
@@ -267,9 +266,6 @@ export default function ReceiptScreen() {
                 mode ? `${formatINR(data.amount_paid)} via ${mode}` : formatINR(data.amount_paid)
               }
             />
-            {due > 0 ? (
-              <InfoRow label="Balance" value={formatINR(due)} valueColor="#E0301E" />
-            ) : null}
             {data.notes ? <InfoRow label="Note" value={data.notes} /> : null}
           </View>
 

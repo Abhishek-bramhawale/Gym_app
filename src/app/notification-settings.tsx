@@ -35,19 +35,13 @@ const ROWS: {
     key: 'expiring_7_days',
     icon: 'calendar-outline',
     title: 'Expiring in 7 days',
-    description: 'Weekly heads-up for renewals',
+    description: 'Weekly heads-up before expiry',
   },
   {
     key: 'expired_not_renewed',
     icon: 'alert-circle-outline',
-    title: 'Expired, not renewed',
-    description: 'Follow up on lapsed members',
-  },
-  {
-    key: 'payment_due',
-    icon: 'cash-outline',
-    title: 'Payment due reminder',
-    description: 'Outstanding balance alerts',
+    title: 'Membership expired',
+    description: 'Alert when a membership just ended',
   },
   {
     key: 'member_birthday',

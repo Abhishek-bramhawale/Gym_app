@@ -1,4 +1,4 @@
-export type MemberStatus = 'active' | 'expiring' | 'expired' | 'none';
+export type MemberStatus = 'new' | 'active' | 'expiring' | 'expired' | 'none';
 
 export type MemberRow = {
   id: string;
@@ -7,6 +7,12 @@ export type MemberRow = {
   photo_url: string | null;
   batch: string | null;
   created_at: string;
+  joining_date?: string | null;
+  intended_plan_id?: string | null;
+  intended_with_trainer?: boolean;
+  /** Denormalized from intended plan join when available */
+  intended_plan_name?: string | null;
+  intended_duration_months?: number | null;
 };
 
 export type PaymentRow = {
@@ -33,4 +39,5 @@ export type MemberWithMembership = MemberRow & {
   with_trainer: boolean;
   status: MemberStatus;
   days_to_expiry: number | null;
+  payment_count: number;
 };

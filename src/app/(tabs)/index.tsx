@@ -83,7 +83,7 @@ export default function HomeScreen() {
     }
   }
 
-  function goMembers(status?: 'all' | 'active' | 'expired' | 'expiring') {
+  function goMembers(status?: 'all' | 'active' | 'expired' | 'expiring' | 'new') {
     if (!status || status === 'all') {
       router.push('/(tabs)/members');
       return;
@@ -164,7 +164,7 @@ export default function HomeScreen() {
             ) : null}
 
             <View className="mb-3 flex-row items-center" style={{ gap: 12 }}>
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, gap: 8 }}>
                 <StatCard
                   label="Total Members"
                   value={data.total}
@@ -172,6 +172,16 @@ export default function HomeScreen() {
                   icon="people"
                   iconBg="#0F766E"
                   onPress={goMembers}
+                  cardBg={colors.card}
+                  muted={colors.muted}
+                />
+                <StatCard
+                  label="New members"
+                  value={data.newMembers}
+                  valueColor={colors.statusNew}
+                  icon="person-add"
+                  iconBg="#1D4ED8"
+                  onPress={() => goMembers('new')}
                   cardBg={colors.card}
                   muted={colors.muted}
                 />
@@ -213,12 +223,14 @@ export default function HomeScreen() {
               </View>
             </View>
 
-            <Pressable
-              onPress={goPayments}
+            <View
               className="mb-3 rounded-3xl p-3.5"
               style={{ backgroundColor: colors.card }}
             >
-              <View className="mb-2.5 flex-row items-end justify-between">
+              <Pressable
+                onPress={goPayments}
+                className="mb-2.5 flex-row items-end justify-between"
+              >
                 <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 16, color: colors.text }}>
                   This Month
                 </Text>
@@ -226,7 +238,7 @@ export default function HomeScreen() {
                   <Text style={{ color: colors.text }}>{formatINR(data.monthRevenue)} </Text>
                   <Text style={{ color: colors.primary }}>revenue</Text>
                 </Text>
-              </View>
+              </Pressable>
 
               <View className="mb-2 flex-row gap-2">
                 <View
@@ -247,7 +259,7 @@ export default function HomeScreen() {
                     style={{ backgroundColor: colors.primary }}
                   />
                   <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 12, color: colors.text }}>
-                    Renewals {data.renewals}
+                    Repeat pays {data.repeatPays}
                   </Text>
                 </View>
               </View>
@@ -258,7 +270,7 @@ export default function HomeScreen() {
                 Monthly Revenue
               </Text>
               <RevenueChart data={data.monthlyRevenue} />
-            </Pressable>
+            </View>
 
             <View className="mb-2 flex-row items-center justify-between">
               <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 16, color: colors.text }}>

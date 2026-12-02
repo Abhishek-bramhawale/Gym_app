@@ -8,7 +8,6 @@ import {
   FlatList,
   Platform,
   Pressable,
-  ScrollView,
   Text,
   TextInput,
   View,
@@ -16,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MemberAvatar } from '@/components/members/member-avatar';
+import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
 import { formatDayMonth, todayIST } from '@/lib/ist';
 import { fetchEnrichedMembers } from '@/lib/queries/gym-data';
 import { fetchMemberDetail } from '@/lib/queries/member-detail';
@@ -332,10 +332,9 @@ export default function AddPaymentScreen() {
           )}
         </View>
       ) : (
-        <ScrollView
+        <KeyboardAwareScrollView
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 28 }}
-          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           {/* Compact member */}
@@ -555,7 +554,7 @@ export default function AddPaymentScreen() {
               </Text>
             )}
           </Pressable>
-        </ScrollView>
+        </KeyboardAwareScrollView>
       )}
     </SafeAreaView>
   );

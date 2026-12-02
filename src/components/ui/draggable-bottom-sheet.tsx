@@ -1,5 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, Dimensions, Modal, PanResponder, StyleSheet, View, type ViewStyle, Pressable } from 'react-native';
+import {
+  Animated,
+  BackHandler,
+  Dimensions,
+  Keyboard,
+  Modal,
+  PanResponder,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ViewStyle,
+  Pressable,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppTheme } from '@/lib/theme-context';
@@ -14,6 +27,8 @@ type Props = {
   visible: boolean;
   onClose: () => void;
   children: React.ReactNode;
+  /** Pinned below scroll content — stays visible above the keyboard. */
+  footer?: React.ReactNode;
   /** Ignored — kept for API compatibility with callers. */
   snapPoints?: (string | number)[];
   scrollable?: boolean;
@@ -25,19 +40,24 @@ type Props = {
  * - Sheet slides up on first open
  * - Backdrop dims with RN Animated (works on Android Expo Go)
  * - Tap above sheet or drag handle down to close
+ * - Lifts above the keyboard so focused inputs stay visible
  */
 export function DraggableBottomSheet({
   visible,
   onClose,
   children,
+  footer,
+  scrollable = true,
   sheetStyle,
 }: Props) {
   const insets = useSafeAreaInsets();
   const { colors } = useAppTheme();
 
   const [mounted, setMounted] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
   const translateY = useRef(new Animated.Value(SCREEN_H)).current;
   const dim = useRef(new Animated.Value(0)).current;
+  const keyboardLift = useRef(new Animated.Value(0)).current;
   const dragOffset = useRef(0);
   const closingRef = useRef(false);
 
@@ -46,6 +66,8 @@ export function DraggableBottomSheet({
     closingRef.current = false;
     translateY.setValue(SCREEN_H);
     dim.setValue(0);
+    keyboardLift.setValue(0);
+    setKeyboardHeight(0);
   }
 
   function animateOpen() {
@@ -69,6 +91,7 @@ export function DraggableBottomSheet({
   function animateClose(notifyParent: boolean) {
     if (closingRef.current) return;
     closingRef.current = true;
+    Keyboard.dismiss();
     Animated.parallel([
       Animated.timing(translateY, {
         toValue: SCREEN_H,
@@ -76,6 +99,11 @@ export function DraggableBottomSheet({
         useNativeDriver: true,
       }),
       Animated.timing(dim, {
+        toValue: 0,
+        duration: CLOSE_MS,
+        useNativeDriver: true,
+      }),
+      Animated.timing(keyboardLift, {
         toValue: 0,
         duration: CLOSE_MS,
         useNativeDriver: true,
@@ -113,6 +141,37 @@ export function DraggableBottomSheet({
     return () => sub.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mounted]);
+
+  // Lift sheet above keyboard (Modals don't get window resize reliably)
+  useEffect(() => {
+    if (!mounted) return;
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      const h = e.endCoordinates.height;
+      setKeyboardHeight(h);
+      // Lift by full keyboard height so sticky footer (Save) clears the keys.
+      Animated.timing(keyboardLift, {
+        toValue: -Math.max(0, h),
+        duration: Platform.OS === 'ios' ? e.duration || 250 : 180,
+        useNativeDriver: true,
+      }).start();
+    });
+    const hideSub = Keyboard.addListener(hideEvent, (e) => {
+      setKeyboardHeight(0);
+      Animated.timing(keyboardLift, {
+        toValue: 0,
+        duration: Platform.OS === 'ios' ? (e as { duration?: number }).duration || 200 : 160,
+        useNativeDriver: true,
+      }).start();
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, [mounted, insets.bottom, keyboardLift]);
 
   const panResponder = useRef(
     PanResponder.create({
@@ -155,6 +214,25 @@ export function DraggableBottomSheet({
 
   if (!mounted) return null;
 
+  const body = scrollable ? (
+    <ScrollView
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      showsVerticalScrollIndicator={false}
+      bounces={false}
+      style={footer ? { flexGrow: 0, flexShrink: 1 } : undefined}
+      contentContainerStyle={{ paddingBottom: footer ? 4 : 8 }}
+    >
+      {children}
+    </ScrollView>
+  ) : (
+    children
+  );
+
+  // When keyboard is open the sheet is already lifted — use tight bottom padding
+  // so the sticky footer isn't clipped under the keyboard edge.
+  const bottomPad = keyboardHeight > 0 ? 12 : Math.max(insets.bottom, 20);
+
   return (
     <Modal
       visible={mounted}
@@ -173,8 +251,12 @@ export function DraggableBottomSheet({
             styles.sheet,
             {
               backgroundColor: colors.card,
-              paddingBottom: Math.max(insets.bottom, 20),
-              transform: [{ translateY }],
+              paddingBottom: bottomPad,
+              maxHeight:
+                keyboardHeight > 0
+                  ? Math.max(280, SCREEN_H - keyboardHeight - 24)
+                  : SCREEN_H * 0.85,
+              transform: [{ translateY: Animated.add(translateY, keyboardLift) }],
             },
             sheetStyle,
           ]}
@@ -182,7 +264,8 @@ export function DraggableBottomSheet({
           <View {...panResponder.panHandlers} style={styles.handleHit}>
             <View style={[styles.handle, { backgroundColor: colors.border }]} />
           </View>
-          {children}
+          {body}
+          {footer ? <View style={styles.footer}>{footer}</View> : null}
         </Animated.View>
       </View>
     </Modal>
@@ -213,5 +296,8 @@ const styles = StyleSheet.create({
     width: 48,
     height: 5,
     borderRadius: 999,
+  },
+  footer: {
+    paddingTop: 8,
   },
 });

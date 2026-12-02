@@ -5,13 +5,13 @@ import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
 import { loadGymProfile } from '@/lib/settings-storage';
 import { supabase } from '@/lib/supabase';
 import { useAppTheme } from '@/lib/theme-context';
@@ -99,7 +99,7 @@ export default function EditGymProfileScreen() {
           <ActivityIndicator color={colors.primary} />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40 }}>
+        <KeyboardAwareScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40 }}>
           <View style={{ alignItems: 'center', marginVertical: 20 }}>
             <Image
               source={logoUrl ? { uri: logoUrl } : require('@/assets/images/logo.png')}
@@ -163,7 +163,7 @@ export default function EditGymProfileScreen() {
               </Text>
             )}
           </Pressable>
-        </ScrollView>
+        </KeyboardAwareScrollView>
       )}
     </SafeAreaView>
   );

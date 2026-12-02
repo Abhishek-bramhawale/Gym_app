@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
 import {
   DEFAULT_WHATSAPP_TEMPLATES,
   loadWhatsAppTemplates,
@@ -126,9 +126,8 @@ export default function WhatsAppTemplatesScreen() {
           <ActivityIndicator color={colors.primary} />
         </View>
       ) : (
-        <ScrollView
+        <KeyboardAwareScrollView
           contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40 }}
-          keyboardShouldPersistTaps="handled"
         >
           <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16 }}>
             {TABS.map((t) => {
@@ -295,7 +294,7 @@ export default function WhatsAppTemplatesScreen() {
               </Text>
             )}
           </Pressable>
-        </ScrollView>
+        </KeyboardAwareScrollView>
       )}
     </SafeAreaView>
   );

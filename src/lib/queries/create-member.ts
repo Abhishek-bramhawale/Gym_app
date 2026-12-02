@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { uploadMemberAvatar } from '@/lib/upload-avatar';
 import type { PlanRow } from '@/types/plans';
 
 export type CreateMemberInput = {
@@ -14,21 +15,6 @@ export type CreateMemberInput = {
   plan: PlanRow;
   with_trainer: boolean;
 };
-
-async function uploadAvatar(memberId: string, photoUri: string): Promise<string> {
-  const path = `${memberId}/${Date.now()}.jpg`;
-  const response = await fetch(photoUri);
-  const blob = await response.blob();
-
-  const { error: uploadError } = await supabase.storage
-    .from('member-avatars')
-    .upload(path, blob, { contentType: 'image/jpeg', upsert: true });
-
-  if (uploadError) throw uploadError;
-
-  const { data } = supabase.storage.from('member-avatars').getPublicUrl(path);
-  return data.publicUrl;
-}
 
 /** Creates a member with an intended plan reference — no payment row. */
 export async function createMember(input: CreateMemberInput): Promise<string> {
@@ -54,7 +40,7 @@ export async function createMember(input: CreateMemberInput): Promise<string> {
 
   if (input.photoUri) {
     try {
-      const photoUrl = await uploadAvatar(memberId, input.photoUri);
+      const photoUrl = await uploadMemberAvatar(memberId, input.photoUri);
       await supabase.from('members').update({ photo_url: photoUrl }).eq('id', memberId);
     } catch (photoError) {
       console.warn('Avatar upload failed', photoError);

@@ -19,6 +19,7 @@ import { planLabel, signedUpLabel } from '@/lib/member-status';
 import { fetchMemberDetail } from '@/lib/queries/member-detail';
 import { supabase } from '@/lib/supabase';
 import { useAppTheme } from '@/lib/theme-context';
+import { uploadMemberAvatar } from '@/lib/upload-avatar';
 import { useUiStore } from '@/store/ui-store';
 
 function avatarStoragePath(photoUrl: string): string | null {
@@ -54,6 +55,7 @@ export default function MemberProfileScreen() {
   const [photoViewerOpen, setPhotoViewerOpen] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [localPreviewUri, setLocalPreviewUri] = useState<string | null>(null);
 
   useEffect(() => {
     if (TABS.includes(tabParam as (typeof TABS)[number])) {
@@ -94,25 +96,21 @@ export default function MemberProfileScreen() {
 
   async function uploadAvatar(uri: string) {
     if (!id) return;
+    setLocalPreviewUri(uri);
     setUploading(true);
     try {
-      const path = `${id}/${Date.now()}.jpg`;
-      const response = await fetch(uri);
-      const blob = await response.blob();
-      const { error: upErr } = await supabase.storage
-        .from('member-avatars')
-        .upload(path, blob, { contentType: 'image/jpeg', upsert: true });
-      if (upErr) throw upErr;
-      const { data: pub } = supabase.storage.from('member-avatars').getPublicUrl(path);
+      const publicUrl = await uploadMemberAvatar(id, uri);
       const { error: updErr } = await supabase
         .from('members')
-        .update({ photo_url: pub.publicUrl })
+        .update({ photo_url: publicUrl })
         .eq('id', id);
       if (updErr) throw updErr;
       await queryClient.invalidateQueries({ queryKey: ['member-detail', id] });
       await queryClient.invalidateQueries({ queryKey: ['members-enriched'] });
       showToast('Photo updated');
+      setLocalPreviewUri(null);
     } catch (e) {
+      setLocalPreviewUri(null);
       showToast(e instanceof Error ? e.message : 'Photo update failed');
     } finally {
       setUploading(false);
@@ -143,6 +141,7 @@ export default function MemberProfileScreen() {
         .update({ photo_url: null })
         .eq('id', id);
       if (updErr) throw updErr;
+      setLocalPreviewUri(null);
       await queryClient.invalidateQueries({ queryKey: ['member-detail', id] });
       await queryClient.invalidateQueries({ queryKey: ['members-enriched'] });
       showToast('Photo removed');
@@ -165,7 +164,7 @@ export default function MemberProfileScreen() {
   }
 
   function pickProfilePhoto() {
-    Alert.alert('Add profile photo', 'Choose a source', [
+    Alert.alert(data?.photo_url ? 'Change photo' : 'Add profile photo', 'Choose a source', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Gallery',
@@ -379,7 +378,7 @@ export default function MemberProfileScreen() {
           <View style={{ alignItems: 'center', paddingTop: 8, marginBottom: 16 }}>
             <Pressable
               onPress={() => {
-                if (data.photo_url) setPhotoViewerOpen(true);
+                if (localPreviewUri || data.photo_url) setPhotoViewerOpen(true);
                 else pickProfilePhoto();
               }}
               style={{
@@ -391,9 +390,9 @@ export default function MemberProfileScreen() {
                 elevation: 8,
               }}
             >
-              {data.photo_url ? (
+              {localPreviewUri || data.photo_url ? (
                 <Image
-                  source={{ uri: data.photo_url }}
+                  source={{ uri: localPreviewUri ?? data.photo_url! }}
                   style={{
                     width: 120,
                     height: 120,
@@ -433,8 +432,7 @@ export default function MemberProfileScreen() {
                 }}
                 onPress={(e) => {
                   e.stopPropagation?.();
-                  if (data.photo_url) setPhotoViewerOpen(true);
-                  else pickProfilePhoto();
+                  pickProfilePhoto();
                 }}
                 disabled={uploading}
               >
@@ -448,7 +446,7 @@ export default function MemberProfileScreen() {
 
             <ProfilePhotoViewer
               visible={photoViewerOpen}
-              uri={data.photo_url}
+              uri={localPreviewUri ?? data.photo_url}
               busy={uploading}
               onClose={() => setPhotoViewerOpen(false)}
               onReplace={(source) => void changePhoto(source)}

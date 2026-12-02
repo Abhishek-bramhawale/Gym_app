@@ -16,7 +16,7 @@ export const DEFAULT_FILTERS: MemberFilters = {
   status: 'all',
   planMonths: null,
   batch: 'all',
-  sortBy: 'name',
+  sortBy: 'joining',
 };
 
 type Props = {

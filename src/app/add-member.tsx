@@ -6,7 +6,9 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { ActivityIndicator, Platform, ScrollView, Switch, Text, TextInput, View, Pressable } from 'react-native';
+import { ActivityIndicator, Platform, Switch, Text, TextInput, View, Pressable } from 'react-native';
+
+import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { z } from 'zod';
 
@@ -174,10 +176,9 @@ export default function AddMemberScreen() {
         </Text>
       </View>
 
-      <ScrollView
+      <KeyboardAwareScrollView
         className="flex-1 px-4"
         contentContainerStyle={{ paddingBottom: 28 }}
-        keyboardShouldPersistTaps="handled"
       >
         <StepIndicator step={step} />
 
@@ -723,7 +724,7 @@ export default function AddMemberScreen() {
             </Pressable>
           </View>
         ) : null}
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

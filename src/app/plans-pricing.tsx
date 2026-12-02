@@ -1,20 +1,158 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DraggableBottomSheet } from '@/components/ui/draggable-bottom-sheet';
 import { formatINR } from '@/lib/format';
-import { fetchActivePlans } from '@/lib/queries/plans';
+import {
+  createPlan,
+  deactivatePlan,
+  fetchActivePlans,
+  updatePlan,
+  type PlanInput,
+} from '@/lib/queries/plans';
 import { useAppTheme } from '@/lib/theme-context';
+import { useUiStore } from '@/store/ui-store';
+import type { PlanRow } from '@/types/plans';
+
+type FormState = {
+  name: string;
+  duration_months: string;
+  price_without_trainer: string;
+  price_with_trainer: string;
+};
+
+const EMPTY_FORM: FormState = {
+  name: '',
+  duration_months: '',
+  price_without_trainer: '',
+  price_with_trainer: '',
+};
+
+function planToForm(plan: PlanRow): FormState {
+  return {
+    name: plan.name,
+    duration_months: String(plan.duration_months),
+    price_without_trainer: String(plan.price_without_trainer),
+    price_with_trainer: String(plan.price_with_trainer),
+  };
+}
+
+function parseForm(form: FormState): PlanInput | string {
+  const name = form.name.trim();
+  if (!name) return 'Enter a plan name';
+
+  const duration_months = Number(form.duration_months);
+  if (!Number.isInteger(duration_months) || duration_months <= 0) {
+    return 'Duration must be a whole number of months';
+  }
+
+  const price_without_trainer = Number(form.price_without_trainer);
+  const price_with_trainer = Number(form.price_with_trainer);
+  if (
+    Number.isNaN(price_without_trainer) ||
+    price_without_trainer < 0 ||
+    Number.isNaN(price_with_trainer) ||
+    price_with_trainer < 0
+  ) {
+    return 'Enter valid prices';
+  }
+
+  return { name, duration_months, price_without_trainer, price_with_trainer };
+}
 
 export default function PlansPricingScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
   const { colors } = useAppTheme();
+  const showToast = useUiStore((s) => s.showToast);
+
   const { data: plans = [], isLoading } = useQuery({
     queryKey: ['plans-active'],
     queryFn: fetchActivePlans,
   });
+
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [editing, setEditing] = useState<PlanRow | null>(null);
+  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+
+  useEffect(() => {
+    if (!sheetOpen) return;
+    setForm(editing ? planToForm(editing) : EMPTY_FORM);
+  }, [sheetOpen, editing]);
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      const parsed = parseForm(form);
+      if (typeof parsed === 'string') throw new Error(parsed);
+      if (editing) return updatePlan(editing.id, parsed);
+      return createPlan(parsed);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['plans-active'] });
+      showToast(editing ? 'Plan updated' : 'Plan added');
+      setSheetOpen(false);
+      setEditing(null);
+    },
+    onError: (e) => {
+      showToast(e instanceof Error ? e.message : 'Save failed');
+    },
+  });
+
+  const deactivateMutation = useMutation({
+    mutationFn: (id: string) => deactivatePlan(id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['plans-active'] });
+      showToast('Plan deactivated');
+      setSheetOpen(false);
+      setEditing(null);
+    },
+    onError: (e) => {
+      showToast(e instanceof Error ? e.message : 'Deactivate failed');
+    },
+  });
+
+  function openCreate() {
+    setEditing(null);
+    setForm(EMPTY_FORM);
+    setSheetOpen(true);
+  }
+
+  function openEdit(plan: PlanRow) {
+    setEditing(plan);
+    setForm(planToForm(plan));
+    setSheetOpen(true);
+  }
+
+  function confirmDeactivate() {
+    if (!editing) return;
+    Alert.alert(
+      'Deactivate plan?',
+      `${editing.name} will be hidden from Add Member / Add Payment. Existing payments keep their history.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Deactivate',
+          style: 'destructive',
+          onPress: () => deactivateMutation.mutate(editing.id),
+        },
+      ]
+    );
+  }
+
+  const busy = saveMutation.isPending || deactivateMutation.isPending;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
@@ -50,7 +188,10 @@ export default function PlansPricingScreen() {
           <ActivityIndicator color={colors.primary} />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40 }}>
+        <ScrollView
+          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 100 }}
+          keyboardShouldPersistTaps="handled"
+        >
           {plans.length === 0 ? (
             <Text
               style={{
@@ -60,12 +201,13 @@ export default function PlansPricingScreen() {
                 marginTop: 40,
               }}
             >
-              No active plans found
+              No active plans. Tap Add to create one.
             </Text>
           ) : (
             plans.map((plan) => (
-              <View
+              <Pressable
                 key={plan.id}
+                onPress={() => openEdit(plan)}
                 style={{
                   backgroundColor: colors.card,
                   borderRadius: 20,
@@ -73,9 +215,19 @@ export default function PlansPricingScreen() {
                   marginBottom: 12,
                 }}
               >
-                <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 16, color: colors.text }}>
-                  {plan.name}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Text
+                    style={{
+                      flex: 1,
+                      fontFamily: 'Poppins_700Bold',
+                      fontSize: 16,
+                      color: colors.text,
+                    }}
+                  >
+                    {plan.name}
+                  </Text>
+                  <Ionicons name="create-outline" size={18} color={colors.muted} />
+                </View>
                 <Text
                   style={{
                     fontFamily: 'Poppins_400Regular',
@@ -136,11 +288,181 @@ export default function PlansPricingScreen() {
                     </Text>
                   </View>
                 </View>
-              </View>
+              </Pressable>
             ))
           )}
         </ScrollView>
       )}
+
+      <Pressable
+        onPress={openCreate}
+        accessibilityLabel="Add plan"
+        style={{
+          position: 'absolute',
+          right: 20,
+          bottom: Math.max(insets.bottom, 16) + 8,
+          height: 56,
+          width: 56,
+          borderRadius: 999,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: colors.primary,
+          elevation: 4,
+          shadowColor: '#000',
+          shadowOpacity: 0.2,
+          shadowRadius: 8,
+          shadowOffset: { width: 0, height: 3 },
+        }}
+      >
+        <Ionicons name="add" size={28} color="#FFFFFF" />
+      </Pressable>
+
+      <DraggableBottomSheet
+        visible={sheetOpen}
+        onClose={() => {
+          if (busy) return;
+          setSheetOpen(false);
+          setEditing(null);
+        }}
+        footer={
+          <View>
+            <Pressable
+              onPress={() => saveMutation.mutate()}
+              disabled={busy}
+              style={{
+                alignItems: 'center',
+                borderRadius: 999,
+                paddingVertical: 13,
+                backgroundColor: colors.primary,
+                opacity: busy ? 0.7 : 1,
+              }}
+            >
+              {saveMutation.isPending ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 15, color: '#FFFFFF' }}>
+                  Save
+                </Text>
+              )}
+            </Pressable>
+            {editing ? (
+              <Pressable
+                onPress={confirmDeactivate}
+                disabled={busy}
+                style={{
+                  marginTop: 8,
+                  alignItems: 'center',
+                  paddingVertical: 10,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: 'Poppins_500Medium',
+                    fontSize: 14,
+                    color: colors.statusExpired,
+                  }}
+                >
+                  Deactivate plan
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        }
+      >
+        <Text
+          style={{
+            fontFamily: 'Poppins_700Bold',
+            fontSize: 18,
+            color: colors.text,
+            marginBottom: 14,
+          }}
+        >
+          {editing ? 'Edit plan' : 'New plan'}
+        </Text>
+
+        <FieldLabel colors={colors} label="Name" />
+        <TextInput
+          value={form.name}
+          onChangeText={(name) => setForm((f) => ({ ...f, name }))}
+          placeholder="e.g. 3 Months"
+          placeholderTextColor={colors.muted}
+          style={inputStyle(colors)}
+        />
+
+        <FieldLabel colors={colors} label="Duration (months)" />
+        <TextInput
+          value={form.duration_months}
+          onChangeText={(duration_months) => setForm((f) => ({ ...f, duration_months }))}
+          keyboardType="number-pad"
+          placeholder="3"
+          placeholderTextColor={colors.muted}
+          style={inputStyle(colors)}
+        />
+
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <FieldLabel colors={colors} label="Without trainer" />
+            <TextInput
+              value={form.price_without_trainer}
+              onChangeText={(price_without_trainer) =>
+                setForm((f) => ({ ...f, price_without_trainer }))
+              }
+              keyboardType="numeric"
+              placeholder="0"
+              placeholderTextColor={colors.muted}
+              style={inputStyle(colors)}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <FieldLabel colors={colors} label="With trainer" />
+            <TextInput
+              value={form.price_with_trainer}
+              onChangeText={(price_with_trainer) =>
+                setForm((f) => ({ ...f, price_with_trainer }))
+              }
+              keyboardType="numeric"
+              placeholder="0"
+              placeholderTextColor={colors.muted}
+              style={inputStyle(colors)}
+            />
+          </View>
+        </View>
+      </DraggableBottomSheet>
     </SafeAreaView>
   );
+}
+
+function FieldLabel({
+  colors,
+  label,
+}: {
+  colors: { muted: string };
+  label: string;
+}) {
+  return (
+    <Text
+      style={{
+        fontFamily: 'Poppins_500Medium',
+        fontSize: 12,
+        color: colors.muted,
+        marginBottom: 6,
+        marginTop: 4,
+      }}
+    >
+      {label}
+    </Text>
+  );
+}
+
+function inputStyle(colors: { card: string; text: string; elevated: string }) {
+  return {
+    borderRadius: 14,
+    backgroundColor: colors.elevated,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    fontFamily: 'Poppins_500Medium' as const,
+    fontSize: 14,
+    color: colors.text,
+    marginBottom: 10,
+  };
 }

@@ -36,7 +36,9 @@ import { formatINR } from '@/lib/format';
 import { formatDayMonth, todayIST } from '@/lib/ist';
 import { pickFromGallery } from '@/lib/image';
 import { planLabel, signedUpLabel } from '@/lib/member-status';
+import { deleteMemberCompletely } from '@/lib/queries/delete-member';
 import { fetchMemberDetail } from '@/lib/queries/member-detail';
+import { setMemberRemindersPaused } from '@/lib/queries/member-reminders';
 import { supabase } from '@/lib/supabase';
 import { useAppTheme } from '@/lib/theme-context';
 import { uploadMemberAvatar } from '@/lib/upload-avatar';
@@ -76,6 +78,8 @@ export default function MemberProfileScreen() {
   const [cameraOpen, setCameraOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [localPreviewUri, setLocalPreviewUri] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [togglingReminders, setTogglingReminders] = useState(false);
 
   useEffect(() => {
     if (TABS.includes(tabParam as (typeof TABS)[number])) {
@@ -183,6 +187,64 @@ export default function MemberProfileScreen() {
     ]);
   }
 
+  async function toggleRemindersPaused() {
+    if (!id || !data || togglingReminders) return;
+    const next = !data.reminders_paused;
+    setTogglingReminders(true);
+    try {
+      await setMemberRemindersPaused(id, next);
+      await queryClient.invalidateQueries({ queryKey: ['member-detail', id] });
+      await queryClient.invalidateQueries({ queryKey: ['members-enriched'] });
+      showToast(
+        next
+          ? `Reminders paused for ${data.full_name}`
+          : `Reminders resumed for ${data.full_name}`
+      );
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not update reminders');
+    } finally {
+      setTogglingReminders(false);
+    }
+  }
+
+  function confirmDeleteMember() {
+    if (!id || !data || deleting) return;
+    const name = data.full_name;
+    Alert.alert(
+      `Delete ${name}?`,
+      'This permanently removes the member and ALL their associated data: payment history, transformation photos (including images from Cloudinary), and any notifications tied to them. This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => void runDeleteMember(),
+        },
+      ]
+    );
+  }
+
+  async function runDeleteMember() {
+    if (!id || deleting) return;
+    setDeleting(true);
+    try {
+      await deleteMemberCompletely(id);
+      await queryClient.invalidateQueries({ queryKey: ['members-enriched'] });
+      await queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
+      await queryClient.invalidateQueries({ queryKey: ['payments-recent'] });
+      await queryClient.invalidateQueries({ queryKey: ['member-detail', id] });
+      showToast('Member deleted');
+      router.replace('/(tabs)/members');
+    } catch (e) {
+      Alert.alert(
+        'Couldn’t delete member',
+        e instanceof Error ? e.message : 'Something went wrong. The member was not fully deleted.'
+      );
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   function pickProfilePhoto() {
     Alert.alert(data?.photo_url ? 'Change photo' : 'Add profile photo', 'Choose a source', [
       { text: 'Cancel', style: 'cancel' },
@@ -220,12 +282,12 @@ export default function MemberProfileScreen() {
   }
 
   function statusSolidColor() {
-    if (!data) return '#9CA3AF';
-    if (data.status === 'new') return '#3B82F6';
-    if (data.status === 'active') return '#2FA866';
-    if (data.status === 'expiring') return '#F59E0B';
-    if (data.status === 'expired') return '#E0301E';
-    return '#9CA3AF';
+    if (!data) return colors.muted;
+    if (data.status === 'new') return colors.statusNew;
+    if (data.status === 'active') return colors.statusActive;
+    if (data.status === 'expiring') return colors.statusExpiring;
+    if (data.status === 'expired') return colors.statusExpired;
+    return colors.muted;
   }
 
   const whatsappNumber = data?.whatsapp || data?.phone || '';
@@ -364,6 +426,27 @@ export default function MemberProfileScreen() {
                     void openWhatsApp(phone);
                   }}
                 />
+                <MenuItem
+                  icon={data?.reminders_paused ? 'notifications-outline' : 'notifications-off-outline'}
+                  label={data?.reminders_paused ? 'Resume reminders' : 'Pause reminders'}
+                  colors={colors}
+                  disabled={togglingReminders || !data}
+                  onPress={() => {
+                    setMenuOpen(false);
+                    void toggleRemindersPaused();
+                  }}
+                />
+                <MenuItem
+                  icon="trash-outline"
+                  label="Delete member"
+                  colors={colors}
+                  danger
+                  disabled={deleting || !data}
+                  onPress={() => {
+                    setMenuOpen(false);
+                    confirmDeleteMember();
+                  }}
+                />
               </View>
             ) : null}
           </View>
@@ -420,11 +503,11 @@ export default function MemberProfileScreen() {
               >
                 <Defs>
                   <RadialGradient id="avatarRedGlow" cx="50%" cy="50%" r="50%">
-                    <Stop offset="0%" stopColor="#E0301E" stopOpacity={0} />
-                    <Stop offset="88%" stopColor="#E0301E" stopOpacity={0} />
-                    <Stop offset="92%" stopColor="#E0301E" stopOpacity={0.75} />
-                    <Stop offset="96%" stopColor="#E0301E" stopOpacity={0.35} />
-                    <Stop offset="100%" stopColor="#E0301E" stopOpacity={0} />
+                    <Stop offset="0%" stopColor={colors.primary} stopOpacity={0} />
+                    <Stop offset="88%" stopColor={colors.primary} stopOpacity={0} />
+                    <Stop offset="92%" stopColor={colors.primary} stopOpacity={0.75} />
+                    <Stop offset="96%" stopColor={colors.primary} stopOpacity={0.35} />
+                    <Stop offset="100%" stopColor={colors.primary} stopOpacity={0} />
                   </RadialGradient>
                 </Defs>
                 <Circle cx={66} cy={66} r={66} fill="url(#avatarRedGlow)" />
@@ -506,55 +589,71 @@ export default function MemberProfileScreen() {
             >
               {data.full_name}
             </Text>
-            {data.status === 'active' ? (
-              <LinearGradient
-                colors={['#2FA866', '#5CBF73']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={{
-                  marginTop: 8,
-                  borderRadius: 999,
-                  paddingHorizontal: 18,
-                  paddingVertical: 3,
-                  minWidth: 72,
-                  alignItems: 'center',
-                }}
-              >
-                <Text
+            <View
+              style={{
+                marginTop: 8,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+              }}
+            >
+              {data.reminders_paused ? (
+                <Ionicons
+                  name="notifications-off-outline"
+                  size={16}
+                  color={colors.muted}
+                  accessibilityLabel="Reminders paused"
+                />
+              ) : null}
+              {data.status === 'active' ? (
+                <LinearGradient
+                  colors={['#2FA866', '#5CBF73']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
                   style={{
-                    fontFamily: 'Poppins_700Bold',
-                    color: '#FFFFFF',
-                    fontSize: 11,
-                    letterSpacing: 0.3,
+                    borderRadius: 999,
+                    paddingHorizontal: 18,
+                    paddingVertical: 3,
+                    minWidth: 72,
+                    alignItems: 'center',
                   }}
                 >
-                  {statusPillText()}
-                </Text>
-              </LinearGradient>
-            ) : (
-              <View
-                style={{
-                  marginTop: 8,
-                  borderRadius: 999,
-                  paddingHorizontal: 18,
-                  paddingVertical: 3,
-                  minWidth: 72,
-                  alignItems: 'center',
-                  backgroundColor: statusSolidColor(),
-                }}
-              >
-                <Text
+                  <Text
+                    style={{
+                      fontFamily: 'Poppins_700Bold',
+                      color: '#FFFFFF',
+                      fontSize: 11,
+                      letterSpacing: 0.3,
+                    }}
+                  >
+                    {statusPillText()}
+                  </Text>
+                </LinearGradient>
+              ) : (
+                <View
                   style={{
-                    fontFamily: 'Poppins_700Bold',
-                    color: '#FFFFFF',
-                    fontSize: 11,
-                    letterSpacing: 0.3,
+                    borderRadius: 999,
+                    paddingHorizontal: 18,
+                    paddingVertical: 3,
+                    minWidth: 72,
+                    alignItems: 'center',
+                    backgroundColor: statusSolidColor(),
                   }}
                 >
-                  {statusPillText()}
-                </Text>
-              </View>
-            )}
+                  <Text
+                    style={{
+                      fontFamily: 'Poppins_700Bold',
+                      color: '#FFFFFF',
+                      fontSize: 11,
+                      letterSpacing: 0.3,
+                    }}
+                  >
+                    {statusPillText()}
+                  </Text>
+                </View>
+              )}
+            </View>
           </View>
 
           {/* Quick actions */}
@@ -795,7 +894,7 @@ export default function MemberProfileScreen() {
                         paddingVertical: 7,
                         backgroundColor:
                           data.status === 'new' || data.payment_count === 0
-                            ? '#E0301E'
+                            ? colors.primary
                             : statusSolidColor(),
                       }}
                     >
@@ -905,27 +1004,32 @@ function MenuItem({
   label,
   onPress,
   colors,
+  danger,
+  disabled,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   onPress: () => void;
   colors: ReturnType<typeof useAppTheme>['colors'];
+  danger?: boolean;
+  disabled?: boolean;
 }) {
+  const tint = danger ? '#EF4444' : colors.text;
   return (
     <PressableHighlight
       onPress={onPress}
+      disabled={disabled}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
         gap: 10,
         paddingHorizontal: 14,
         paddingVertical: 12,
+        opacity: disabled ? 0.5 : 1,
       }}
     >
-      <Ionicons name={icon} size={18} color={colors.text} />
-      <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 14, color: colors.text }}>
-        {label}
-      </Text>
+      <Ionicons name={icon} size={18} color={tint} />
+      <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 14, color: tint }}>{label}</Text>
     </PressableHighlight>
   );
 }

@@ -220,8 +220,8 @@ export function PaymentDetailSheet({ visible, payment, member, onClose, onDelete
             marginBottom: 10,
           }}
         >
-          <Ionicons name="trash-outline" size={18} color="#E0301E" />
-          <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 14, color: '#E0301E' }}>
+          <Ionicons name="trash-outline" size={18} color={colors.primary} />
+          <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 14, color: colors.primary }}>
             Delete payment
           </Text>
         </PressableHighlight>

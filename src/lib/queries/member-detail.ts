@@ -10,6 +10,7 @@ export type MemberDetail = MemberWithMembership & {
   address: string | null;
   intended_plan_id: string | null;
   intended_with_trainer: boolean;
+  reminders_paused: boolean;
   latest_payment: PaymentRow | null;
 };
 
@@ -17,7 +18,7 @@ export async function fetchMemberDetail(id: string): Promise<MemberDetail> {
   const { data: member, error } = await supabase
     .from('members')
     .select(
-      'id, full_name, phone, whatsapp, photo_url, batch, created_at, gender, dob, address, joining_date, intended_plan_id, intended_with_trainer, plans:intended_plan_id(name, duration_months)'
+      'id, full_name, phone, whatsapp, photo_url, batch, created_at, gender, dob, address, joining_date, intended_plan_id, intended_with_trainer, reminders_paused, plans:intended_plan_id(name, duration_months)'
     )
     .eq('id', id)
     .single();
@@ -43,6 +44,8 @@ export async function fetchMemberDetail(id: string): Promise<MemberDetail> {
   const planRaw = (member as { plans?: { name: string; duration_months: number } | { name: string; duration_months: number }[] | null }).plans;
   const plan = Array.isArray(planRaw) ? planRaw[0] : planRaw;
 
+  const remindersPaused = !!(member as { reminders_paused?: boolean }).reminders_paused;
+
   const base: MemberRow = {
     id: member.id,
     full_name: member.full_name,
@@ -55,6 +58,7 @@ export async function fetchMemberDetail(id: string): Promise<MemberDetail> {
     intended_with_trainer: !!member.intended_with_trainer,
     intended_plan_name: plan?.name ?? null,
     intended_duration_months: plan?.duration_months ?? null,
+    reminders_paused: remindersPaused,
   };
 
   const enriched = enrichMembers([base], paymentRows)[0];
@@ -73,6 +77,7 @@ export async function fetchMemberDetail(id: string): Promise<MemberDetail> {
     address: member.address ?? null,
     intended_plan_id: member.intended_plan_id ?? null,
     intended_with_trainer: !!member.intended_with_trainer,
+    reminders_paused: remindersPaused,
     latest_payment: latest
       ? { ...latest, due_amount: Number((latest as { due_amount?: number }).due_amount ?? 0) }
       : null,

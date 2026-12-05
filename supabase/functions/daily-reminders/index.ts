@@ -30,6 +30,7 @@ type MemberRow = {
   dob: string | null;
   joining_date: string | null;
   created_at: string;
+  reminders_paused?: boolean | null;
 };
 
 /** Flat grace for unpaid new joiners — matches app NEW_MEMBER_GRACE_MONTHS. */
@@ -391,7 +392,9 @@ Deno.serve(async (req) => {
     // --- Load members + payments ---
     const [{ data: members, error: membersError }, { data: payments, error: paymentsError }] =
       await Promise.all([
-        supabase.from('members').select('id, full_name, dob, joining_date, created_at'),
+        supabase
+          .from('members')
+          .select('id, full_name, dob, joining_date, created_at, reminders_paused'),
         supabase.from('payments').select('id, member_id, end_date, created_at'),
       ]);
 
@@ -403,6 +406,7 @@ Deno.serve(async (req) => {
     const membersById = new Map(memberList.map((m) => [m.id, m]));
     const latestPlan = latestPaymentByMember(paymentList.filter((p) => !!p.end_date));
     const membersWithAnyPayment = new Set(paymentList.map((p) => p.member_id));
+    const isRemindersPaused = (m: MemberRow | undefined) => !!m?.reminders_paused;
 
     const inserted: Record<string, number> = {
       expiring_today: 0,
@@ -433,6 +437,8 @@ Deno.serve(async (req) => {
     for (const [memberId, payment] of latestPlan) {
       const member = membersById.get(memberId);
       if (!member || !payment.end_date) continue;
+      // Pausing reminders skips notification generation only — status elsewhere is unchanged
+      if (isRemindersPaused(member)) continue;
       const name = member.full_name;
       const days = daysBetween(today, payment.end_date);
       const histKey = String(days);
@@ -518,6 +524,7 @@ Deno.serve(async (req) => {
     // Within grace + zero payments → New (silent). After grace → Expired one-shot.
     if (prefs.expired_not_renewed) {
       for (const member of memberList) {
+        if (isRemindersPaused(member)) continue;
         if (membersWithAnyPayment.has(member.id)) continue;
         const joining = member.joining_date ?? member.created_at.slice(0, 10);
         if (!joining) continue;
@@ -542,6 +549,7 @@ Deno.serve(async (req) => {
     // --- Birthdays ---
     if (prefs.member_birthday) {
       for (const member of memberList) {
+        if (isRemindersPaused(member)) continue;
         if (!member.dob) continue;
         if (monthDay(member.dob) !== todayMd) continue;
         const ok = await insertNotification(

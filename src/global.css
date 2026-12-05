@@ -3,6 +3,17 @@
 @tailwind utilities;
 
 :root {
+  /* Synced at runtime by ThemeProvider — fallbacks = Red & Black light */
+  --color-primary: #e0301e;
+  --color-bg: #f7f7f8;
+  --color-card: #ffffff;
+  --color-elevated: #f0f0f3;
+  --color-text: #1a1a1a;
+  --color-muted: #6b7280;
+  --color-border: #e5e7eb;
+  --color-chip: #ececf0;
+  --color-status-expired: #e0301e;
+
   /* NativeWind web: class dark mode (avoids media + colorScheme.set crash) */
   --css-interop-darkMode: class dark;
   --font-display:

@@ -5,15 +5,23 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { Dimensions, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  Easing,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, {
-  ClipPath,
-  Defs,
-  G,
-  Path,
-  Rect,
-  Stop,
-  LinearGradient as SvgGradient,
+    ClipPath,
+    Defs,
+    G,
+    Path,
+    Rect,
+    Stop,
+    LinearGradient as SvgGradient,
 } from 'react-native-svg';
 
 import { greetingIST } from '@/lib/ist';
@@ -125,6 +133,42 @@ export function DashboardHero() {
   const greeting = greetingIST();
   const showSun = greeting !== 'Good evening';
   const [avatarUri, setAvatarUri] = useState<string | null>(null);
+
+  // Icon-only infinite loop (sun spins + pulses; moon gently rocks)
+  const iconSpin = useSharedValue(0);
+  const iconPulse = useSharedValue(0);
+
+  useEffect(() => {
+    iconPulse.value = withRepeat(
+      withTiming(1, { duration: 2000, easing: Easing.inOut(Easing.sin) }),
+      -1,
+      true
+    );
+    iconSpin.value = showSun
+      ? withRepeat(withTiming(1, { duration: 10000, easing: Easing.linear }), -1, false)
+      : withRepeat(
+          withTiming(1, { duration: 3000, easing: Easing.inOut(Easing.sin) }),
+          -1,
+          true
+        );
+  }, [iconPulse, iconSpin, showSun]);
+
+  const greetingIconAnim = useAnimatedStyle(() => {
+    if (showSun) {
+      return {
+        transform: [
+          { rotate: `${interpolate(iconSpin.value, [0, 1], [0, 360])}deg` },
+          { scale: interpolate(iconPulse.value, [0, 1], [1, 1.1]) },
+        ],
+      };
+    }
+    return {
+      transform: [
+        { rotate: `${interpolate(iconSpin.value, [0, 1], [-14, 14])}deg` },
+        { scale: interpolate(iconPulse.value, [0, 1], [1, 1.06]) },
+      ],
+    };
+  });
 
   const { data: unread = 0 } = useQuery({
     queryKey: notificationKeys.unreadCount,
@@ -265,11 +309,15 @@ export function DashboardHero() {
           },
         ]}
       >
-        <View
-          style={[styles.greetingIcon, { backgroundColor: showSun ? '#FBBF24' : '#7C6CF0' }]}
+        <Animated.View
+          style={[
+            styles.greetingIcon,
+            { backgroundColor: showSun ? '#FBBF24' : '#7C6CF0' },
+            greetingIconAnim,
+          ]}
         >
           <Ionicons name={showSun ? 'sunny' : 'moon'} size={16} color="#FFFFFF" />
-        </View>
+        </Animated.View>
         <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 13, color: colors.text }}>
           {greeting}, Owner
         </Text>

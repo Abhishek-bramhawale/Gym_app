@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
+import { FormPageSkeleton } from '@/components/ui/skeleton';
 import {
   DEFAULT_WHATSAPP_TEMPLATES,
   loadWhatsAppTemplates,
@@ -122,9 +123,7 @@ export default function WhatsAppTemplatesScreen() {
       </View>
 
       {loading ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
+        <FormPageSkeleton />
       ) : (
         <KeyboardAwareScrollView
           contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40 }}

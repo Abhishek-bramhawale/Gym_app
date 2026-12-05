@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   Text,
@@ -19,6 +18,7 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { NotificationActionSheet } from '@/components/notifications/notification-action-sheet';
+import { ListSkeleton } from '@/components/ui/skeleton';
 import { formatRelativeTime } from '@/lib/format';
 import {
   deleteNotification,
@@ -344,9 +344,7 @@ export default function NotificationsScreen() {
       </View>
 
       {isLoading ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
+        <ListSkeleton count={10} />
       ) : error ? (
         <Pressable
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}

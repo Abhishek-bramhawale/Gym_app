@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SquareCameraModal } from '@/components/add-member/square-camera-modal';
 import { ProfilePhotoViewer } from '@/components/member/profile-photo-viewer';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
+import { FormPageSkeleton } from '@/components/ui/skeleton';
 import { pickFromGallery } from '@/lib/image';
 import {
   clearOwnerPhoto,
@@ -207,9 +208,7 @@ export default function OwnerProfileScreen() {
       </View>
 
       {loading ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
+        <FormPageSkeleton />
       ) : (
         <KeyboardAwareScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40 }}>
           <View style={{ alignItems: 'center', marginBottom: 24, marginTop: 8 }}>

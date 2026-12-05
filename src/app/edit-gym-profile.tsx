@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SquareCameraModal } from '@/components/add-member/square-camera-modal';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
+import { FormPageSkeleton } from '@/components/ui/skeleton';
 import { pickFromGallery } from '@/lib/image';
 import { loadGymProfile, saveGymProfile } from '@/lib/settings-storage';
 import { useAppTheme } from '@/lib/theme-context';
@@ -141,9 +142,7 @@ export default function EditGymProfileScreen() {
       </View>
 
       {loading ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
+        <FormPageSkeleton />
       ) : (
         <KeyboardAwareScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40 }}>
           <View style={{ alignItems: 'center', marginVertical: 20 }}>

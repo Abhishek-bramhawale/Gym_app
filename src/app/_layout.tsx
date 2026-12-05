@@ -10,16 +10,22 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Session } from '@supabase/supabase-js';
 import Constants from 'expo-constants';
+import * as Notifications from 'expo-notifications';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AppToast } from '@/components/ui/toast';
 import { BrandedSplash } from '@/components/ui/branded-splash';
+import {
+  getNotificationScreenFromData,
+  registerForPushNotifications,
+} from '@/lib/push-notifications';
 import { ThemeProvider, useAppTheme } from '@/lib/theme-context';
 import { supabase } from '@/lib/supabase';
+import { useUiStore } from '@/store/ui-store';
 
 SplashScreen.preventAutoHideAsync().catch(() => {
   // Expo Go / already-prevented — safe to ignore
@@ -85,6 +91,44 @@ function RootNavigator() {
       router.replace('/(tabs)');
     }
   }, [session, segments, bootReady, splashDone, router]);
+
+  const showToast = useUiStore((s) => s.showToast);
+
+  // Register Expo push token whenever the owner is signed in
+  useEffect(() => {
+    if (!session) return;
+    const t = setTimeout(() => {
+      void registerForPushNotifications().then((result) => {
+        if (result.token) {
+          console.log('[push] registered', result.token.slice(0, 28) + '…');
+        } else if (result.error) {
+          console.warn('[push]', result.error);
+          showToast(`Push: ${result.error}`);
+        }
+      });
+    }, 800);
+    return () => clearTimeout(t);
+  }, [session, showToast]);
+
+  // OS push tap → same destination as the in-app bell (`/notifications`)
+  const handledInitialPush = useRef(false);
+  useEffect(() => {
+    if (!bootReady || !splashDone || !session) return;
+
+    function openFromResponse(response: Notifications.NotificationResponse | null) {
+      if (!response) return;
+      const path = getNotificationScreenFromData(response.notification.request.content.data);
+      if (path) router.push(path as '/notifications');
+    }
+
+    if (!handledInitialPush.current) {
+      handledInitialPush.current = true;
+      void Notifications.getLastNotificationResponseAsync().then(openFromResponse);
+    }
+
+    const sub = Notifications.addNotificationResponseReceivedListener(openFromResponse);
+    return () => sub.remove();
+  }, [bootReady, splashDone, session, router]);
 
   useEffect(() => {
     if (bootReady) {

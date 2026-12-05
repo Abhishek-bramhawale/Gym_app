@@ -9,6 +9,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { ActivityIndicator, Alert, Platform, Pressable, Switch, Text, TextInput, View } from 'react-native';
 
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
+import { FormPageSkeleton } from '@/components/ui/skeleton';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { z } from 'zod';
 
@@ -292,9 +293,7 @@ export default function EditMemberScreen() {
   if (memberLoading || !hydrated) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
+        <FormPageSkeleton />
       </SafeAreaView>
     );
   }

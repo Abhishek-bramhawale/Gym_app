@@ -2,13 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DashboardHero } from '@/components/home/dashboard-hero';
 import { ProgressRing } from '@/components/home/progress-ring';
 import { RevenueChart } from '@/components/home/revenue-chart';
 import { MemberAvatar } from '@/components/members/member-avatar';
+import { HomeSkeleton } from '@/components/ui/skeleton';
 import { openWhatsApp } from '@/lib/contact';
 import { formatINR } from '@/lib/format';
 import { fetchDashboardStats } from '@/lib/queries/gym-data';
@@ -110,9 +111,7 @@ export default function HomeScreen() {
         <DashboardHero />
 
         {isLoading ? (
-          <View className="mt-20 items-center">
-            <ActivityIndicator color={colors.primary} />
-          </View>
+          <HomeSkeleton />
         ) : error ? (
           <Pressable onPress={() => refetch()} className="mt-10 items-center">
             <Text style={{ fontFamily: 'Poppins_500Medium', color: colors.primary }}>

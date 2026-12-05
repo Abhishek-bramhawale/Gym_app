@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MemberAvatar } from '@/components/members/member-avatar';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
+import { FormPageSkeleton, ListSkeleton } from '@/components/ui/skeleton';
 import { formatDayMonth, todayIST } from '@/lib/ist';
 import { fetchEnrichedMembers } from '@/lib/queries/gym-data';
 import { fetchMemberDetail } from '@/lib/queries/member-detail';
@@ -201,8 +202,8 @@ export default function AddPaymentScreen() {
 
   if (lockedMemberId && detailLoading) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={colors.primary} />
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+        <FormPageSkeleton />
       </SafeAreaView>
     );
   }
@@ -283,7 +284,7 @@ export default function AddPaymentScreen() {
             />
           </View>
           {membersLoading ? (
-            <ActivityIndicator color={colors.primary} />
+            <ListSkeleton count={8} />
           ) : (
             <FlatList
               data={filteredMembers}

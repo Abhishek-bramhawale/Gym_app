@@ -4,7 +4,6 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Text, View, Pressable } from 'react-native';
 
-import { MemberAvatar } from '@/components/members/member-avatar';
 import { PaymentDetailSheet } from '@/components/member/payment-detail-sheet';
 import { formatDayMonth } from '@/lib/ist';
 import { formatINR } from '@/lib/format';
@@ -20,8 +19,6 @@ import { useUiStore } from '@/store/ui-store';
 type Props = {
   member: MemberDetail;
 };
-
-const SUB_TABS = ['Payments', 'Plan', 'Activity'] as const;
 
 function paymentCaption(p: MemberPayment) {
   if (p.start_date && p.end_date) {
@@ -39,7 +36,6 @@ export function PaymentsTab({ member }: Props) {
   const queryClient = useQueryClient();
   const { colors } = useAppTheme();
   const showToast = useUiStore((s) => s.showToast);
-  const [subTab, setSubTab] = useState<(typeof SUB_TABS)[number]>('Payments');
   const [selected, setSelected] = useState<MemberPayment | null>(null);
 
   const { data: payments = [], isLoading } = useQuery({
@@ -68,78 +64,9 @@ export function PaymentsTab({ member }: Props) {
     },
   });
 
-  const statusLabel =
-    member.status === 'new'
-      ? 'New'
-      : member.status === 'active'
-        ? 'Active'
-        : member.status === 'expiring'
-          ? 'Expiring'
-          : member.status === 'expired'
-            ? 'Expired'
-            : 'No plan';
-  const statusColor =
-    member.status === 'new'
-      ? colors.statusNew
-      : member.status === 'active'
-        ? colors.statusActive
-        : member.status === 'expiring'
-          ? colors.statusExpiring
-          : member.status === 'expired'
-            ? colors.statusExpired
-            : '#9CA3AF';
-
   return (
     <View>
-      <View className="mb-4 flex-row items-center rounded-2xl bg-white p-3 dark:bg-dark-card">
-        <MemberAvatar name={member.full_name} uri={member.photo_url} size={52} />
-        <View className="ml-3 flex-1">
-          <Text
-            className="text-base text-app-text dark:text-white"
-            style={{ fontFamily: 'Poppins_600SemiBold' }}
-          >
-            {member.full_name}
-          </Text>
-          <View
-            className="mt-1 flex-row items-center self-start rounded-full px-2.5 py-1"
-            style={{ backgroundColor: `${statusColor}33` }}
-          >
-            <View className="mr-1.5 h-1.5 w-1.5 rounded-full" style={{ backgroundColor: statusColor }} />
-            <Text style={{ color: statusColor, fontFamily: 'Poppins_600SemiBold', fontSize: 11 }}>
-              {statusLabel}
-            </Text>
-          </View>
-        </View>
-      </View>
-
-      <View className="mb-4 flex-row gap-2">
-        {SUB_TABS.map((t) => {
-          const active = subTab === t;
-          return (
-            <Pressable
-              key={t}
-              onPress={() => setSubTab(t)}
-              className={`rounded-full px-4 py-2 ${active ? '' : 'bg-app-chip dark:bg-dark-elevated'}`}
-              style={active ? { backgroundColor: colors.primary } : undefined}
-            >
-              <Text
-                className={active ? 'text-white' : 'text-app-muted dark:text-dark-muted'}
-                style={{ fontFamily: 'Poppins_500Medium' }}
-              >
-                {t}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {subTab !== 'Payments' ? (
-        <View className="items-center rounded-3xl bg-white py-12 dark:bg-dark-card">
-          <Text className="text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_400Regular' }}>
-            {subTab} coming soon
-          </Text>
-        </View>
-      ) : isLoading ? (
+      {isLoading ? (
         <ActivityIndicator color={colors.primary} />
       ) : (
         <>

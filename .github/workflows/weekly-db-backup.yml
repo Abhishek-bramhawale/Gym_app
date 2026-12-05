@@ -29,8 +29,10 @@ jobs:
             echo "::error::Secret SUPABASE_DB_URL is not set"
             exit 1
           fi
-          # Prefer Supabase "Direct connection" (db.<ref>.supabase.co:5432).
-          # Transaction-mode pooler is not reliable for pg_dump.
+          # Use Session pooler URI (IPv4) — GitHub runners often cannot reach
+          # Direct db.<ref>.supabase.co (IPv6-only → "Network is unreachable").
+          # Dashboard: Database → Connection string → Session pooler (port 5432).
+          # Do NOT use Transaction pooler (port 6543) — pg_dump needs session mode.
           pg_dump "$SUPABASE_DB_URL" \
             --no-owner \
             --no-acl \

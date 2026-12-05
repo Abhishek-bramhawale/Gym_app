@@ -628,12 +628,12 @@ export default function AddPaymentScreen() {
             placeholderTextColor={colors.muted}
           />
 
-          <Pressable
+          <PressableHighlight
             onPress={() => void onSave()}
             disabled={saving || !startReady || !monthsReady}
+            radius={999}
             style={{
               alignItems: 'center',
-              borderRadius: 999,
               paddingVertical: 13,
               backgroundColor: colors.primary,
               opacity: saving ? 0.7 : 1,
@@ -646,7 +646,7 @@ export default function AddPaymentScreen() {
                 {isEditing ? 'Update Payment' : 'Save Payment'}
               </Text>
             )}
-          </Pressable>
+          </PressableHighlight>
         </KeyboardAwareScrollView>
       )}
     </SafeAreaView>

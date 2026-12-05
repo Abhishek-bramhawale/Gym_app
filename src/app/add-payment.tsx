@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MemberAvatar } from '@/components/members/member-avatar';
+import { FieldLabel } from '@/components/ui/field-label';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { FormPageSkeleton, ListSkeleton } from '@/components/ui/skeleton';
@@ -468,7 +469,9 @@ export default function AddPaymentScreen() {
           ) : null}
 
           {/* Months */}
-          <Text style={labelStyle(colors.muted)}>Months</Text>
+          <FieldLabel required color={colors.muted} style={{ marginBottom: 6, fontFamily: 'Poppins_500Medium', fontSize: 12 }}>
+            Months
+          </FieldLabel>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
             {monthOptions.map((n) => {
               const selected = months === n;
@@ -500,7 +503,9 @@ export default function AddPaymentScreen() {
           </View>
 
           {/* Amount */}
-          <Text style={labelStyle(colors.muted)}>Amount paid</Text>
+          <FieldLabel required color={colors.muted} style={{ marginBottom: 6, fontFamily: 'Poppins_500Medium', fontSize: 12 }}>
+            Amount paid
+          </FieldLabel>
           <TextInput
             style={[inputStyle(colors), { marginBottom: 12, paddingVertical: 11 }]}
             keyboardType="numeric"
@@ -513,7 +518,9 @@ export default function AddPaymentScreen() {
           {/* Dates side by side */}
           <View style={{ flexDirection: 'row', gap: 10, marginBottom: 6 }}>
             <View style={{ flex: 1 }}>
-              <Text style={labelStyle(colors.muted)}>Validity start</Text>
+              <FieldLabel required color={colors.muted} style={{ marginBottom: 6, fontFamily: 'Poppins_500Medium', fontSize: 12 }}>
+                Validity start
+              </FieldLabel>
               <Pressable
                 onPress={() => setShowStartPicker(true)}
                 style={[
@@ -533,7 +540,9 @@ export default function AddPaymentScreen() {
               </Pressable>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={labelStyle(colors.muted)}>Payment date</Text>
+              <FieldLabel required color={colors.muted} style={{ marginBottom: 6, fontFamily: 'Poppins_500Medium', fontSize: 12 }}>
+                Payment date
+              </FieldLabel>
               <Pressable
                 onPress={() => setShowPayPicker(true)}
                 style={[
@@ -589,7 +598,9 @@ export default function AddPaymentScreen() {
           </Text>
 
           {/* Mode */}
-          <Text style={labelStyle(colors.muted)}>Payment mode</Text>
+          <FieldLabel required color={colors.muted} style={{ marginBottom: 6, fontFamily: 'Poppins_500Medium', fontSize: 12 }}>
+            Payment mode
+          </FieldLabel>
           <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
             {MODES.map((m) => {
               const selected = mode === m;
@@ -619,7 +630,9 @@ export default function AddPaymentScreen() {
           </View>
 
           {/* Note compact */}
-          <Text style={labelStyle(colors.muted)}>Note (optional)</Text>
+          <FieldLabel color={colors.muted} style={{ marginBottom: 6, fontFamily: 'Poppins_500Medium', fontSize: 12 }}>
+            Note
+          </FieldLabel>
           <TextInput
             style={[inputStyle(colors), { marginBottom: 16, paddingVertical: 11 }]}
             value={note}
@@ -651,15 +664,6 @@ export default function AddPaymentScreen() {
       )}
     </SafeAreaView>
   );
-}
-
-function labelStyle(muted: string) {
-  return {
-    fontFamily: 'Poppins_500Medium' as const,
-    fontSize: 12,
-    color: muted,
-    marginBottom: 6,
-  };
 }
 
 function inputStyle(colors: { card: string; text: string }) {

@@ -9,6 +9,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { ActivityIndicator, Alert, Platform, Pressable, Switch, Text, TextInput, View } from 'react-native';
 
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
+import { FieldLabel } from '@/components/ui/field-label';
 import { FormPageSkeleton } from '@/components/ui/skeleton';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { z } from 'zod';
@@ -22,6 +23,7 @@ import { formatINR } from '@/lib/format';
 import { pickFromGallery } from '@/lib/image';
 import { formatDayMonth, todayIST } from '@/lib/ist';
 import { fetchMemberDetail } from '@/lib/queries/member-detail';
+import { createPaymentRecord, endDateFromStart } from '@/lib/queries/member-payments';
 import { fetchActivePlans } from '@/lib/queries/plans';
 import { updateMemberProfile } from '@/lib/queries/update-member';
 import { useAppTheme } from '@/lib/theme-context';
@@ -70,6 +72,7 @@ export default function EditMemberScreen() {
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [withTrainer, setWithTrainer] = useState(false);
   const [amountPaid, setAmountPaid] = useState('0');
+  const [isPaid, setIsPaid] = useState(false);
   const [saving, setSaving] = useState(false);
   const uploadProgress = useUploadProgress();
   const [hydrated, setHydrated] = useState(false);
@@ -133,6 +136,7 @@ export default function EditMemberScreen() {
     setPreviousPhotoUrl(member.photo_url);
     setWithTrainer(!!member.latest_payment?.with_trainer);
     setAmountPaid(String(Math.round(Number(member.latest_payment?.amount_paid ?? 0))));
+    setIsPaid(!!member.latest_payment);
     setMoreOpen(!!(member.dob || member.address));
     setHydrated(true);
   }, [member, hydrated, form]);
@@ -165,8 +169,9 @@ export default function EditMemberScreen() {
       return true;
     }
     if (withTrainer !== !!member.latest_payment?.with_trainer) return true;
+    if (isPaid !== !!member.latest_payment) return true;
     const originalPaid = String(Math.round(Number(member.latest_payment?.amount_paid ?? 0)));
-    if (amountPaid !== originalPaid) return true;
+    if (isPaid && amountPaid !== originalPaid) return true;
     return false;
   }, [
     hydrated,
@@ -176,6 +181,7 @@ export default function EditMemberScreen() {
     selectedPlanId,
     originalPlanId,
     withTrainer,
+    isPaid,
     amountPaid,
   ]);
 
@@ -254,6 +260,8 @@ export default function EditMemberScreen() {
       uploadProgress.begin({ subtitle: 'Uploading profile photo' });
     }
     try {
+      const latestPaymentId = member?.latest_payment?.id ?? null;
+
       await updateMemberProfile({
         id,
         full_name: values.full_name,
@@ -268,13 +276,30 @@ export default function EditMemberScreen() {
         previousPhotoUrl,
         plan: selectedPlan,
         with_trainer: withTrainer,
-        amount_paid: paid,
-        latestPaymentId: member?.latest_payment?.id ?? null,
+        amount_paid: isPaid ? paid : 0,
+        latestPaymentId,
         latestStartDate: member?.latest_payment?.start_date ?? values.joining_date,
         photoUpload: isLocalPhoto ? uploadProgress.uploadOptionsFor(0) : undefined,
       });
 
+      if (isPaid && selectedPlan && !latestPaymentId) {
+        const planTotal = withTrainer
+          ? selectedPlan.price_with_trainer
+          : selectedPlan.price_without_trainer;
+        const payAmount = paid || planTotal;
+        await createPaymentRecord({
+          member_id: id,
+          plan: selectedPlan,
+          with_trainer: withTrainer,
+          start_date: values.joining_date,
+          amount_paid: payAmount,
+          payment_mode: 'upi',
+          payment_date: values.joining_date,
+        });
+      }
+
       await queryClient.invalidateQueries({ queryKey: ['member-detail', id] });
+      await queryClient.invalidateQueries({ queryKey: ['member-payments', id] });
       await queryClient.invalidateQueries({ queryKey: ['members-enriched'] });
       await queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
       showToast('Member updated');
@@ -302,6 +327,11 @@ export default function EditMemberScreen() {
     paddingHorizontal: 16,
     paddingVertical: 14,
   } as const;
+
+  const validUpto =
+    selectedPlan && joiningDate
+      ? endDateFromStart(joiningDate, selectedPlan.duration_months)
+      : null;
 
   if (memberLoading || !hydrated) {
     return (
@@ -585,7 +615,7 @@ export default function EditMemberScreen() {
               </Pressable>
             </View>
 
-            <FieldLabel color={colors.text}>Full Name</FieldLabel>
+            <FieldLabel required>Full Name</FieldLabel>
             <Controller
               control={form.control}
               name="full_name"
@@ -613,7 +643,7 @@ export default function EditMemberScreen() {
               <View style={{ marginBottom: 12 }} />
             )}
 
-            <FieldLabel color={colors.text}>Phone Number</FieldLabel>
+            <FieldLabel required>Phone Number</FieldLabel>
             <Controller
               control={form.control}
               name="phone"
@@ -651,16 +681,7 @@ export default function EditMemberScreen() {
                 justifyContent: 'space-between',
               }}
             >
-              <Text
-                style={{
-                  fontFamily: 'Poppins_600SemiBold',
-                  fontSize: 13,
-                  letterSpacing: 0.2,
-                  color: colors.text,
-                }}
-              >
-                WhatsApp
-              </Text>
+              <FieldLabel style={{ marginBottom: 0 }}>WhatsApp</FieldLabel>
               <Pressable
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
                 onPress={() => {
@@ -712,7 +733,7 @@ export default function EditMemberScreen() {
               )}
             />
 
-            <FieldLabel color={colors.text}>Gender</FieldLabel>
+            <FieldLabel>Gender</FieldLabel>
             <View style={{ marginBottom: 16, flexDirection: 'row', gap: 8 }}>
               {(['Male', 'Female', 'Other'] as const).map((g) => {
                 const selected = form.watch('gender') === g;
@@ -721,55 +742,43 @@ export default function EditMemberScreen() {
                     key={g}
                     onPress={() => form.setValue('gender', g)}
                     style={{
+                      position: 'relative',
+                      overflow: 'visible',
                       flex: 1,
                       alignItems: 'center',
-                      borderRadius: 999,
+                      borderRadius: 16,
                       paddingVertical: 12,
-                      backgroundColor: selected ? colors.primary : colors.elevated,
+                      backgroundColor: colors.card,
+                      borderWidth: selected ? 2 : 0,
+                      borderColor: colors.primary,
                     }}
                   >
-                    <Text
-                      style={{
-                        fontFamily: 'Poppins_500Medium',
-                        color: selected ? '#FFF' : colors.text,
-                      }}
-                    >
-                      {g}
-                    </Text>
+                    {selected ? (
+                      <View
+                        pointerEvents="none"
+                        style={{
+                          position: 'absolute',
+                          right: -8,
+                          top: -8,
+                          zIndex: 2,
+                          height: 22,
+                          width: 22,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          borderRadius: 11,
+                          backgroundColor: colors.primary,
+                        }}
+                      >
+                        <Ionicons name="checkmark" size={12} color="#FFF" />
+                      </View>
+                    ) : null}
+                    <Text style={{ fontFamily: 'Poppins_500Medium', color: colors.text }}>{g}</Text>
                   </Pressable>
                 );
               })}
             </View>
 
-            <FieldLabel color={colors.text}>Joining date</FieldLabel>
-            <Pressable
-              style={{
-                ...fieldBg,
-                marginBottom: 16,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-              }}
-              onPress={() => setShowDatePicker(true)}
-            >
-              <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 16, color: colors.text }}>
-                {formatDayMonth(joiningDate)}
-              </Text>
-              <Ionicons name="calendar" size={18} color={colors.muted} />
-            </Pressable>
-            {showDatePicker ? (
-              <DateTimePicker
-                value={new Date(`${joiningDate}T00:00:00`)}
-                mode="date"
-                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                onChange={(_, date) => {
-                  setShowDatePicker(Platform.OS === 'ios');
-                  if (date) form.setValue('joining_date', date.toISOString().slice(0, 10));
-                }}
-              />
-            ) : null}
-
-            <FieldLabel color={colors.text}>Batch</FieldLabel>
+            <FieldLabel>Batch</FieldLabel>
             <View style={{ marginBottom: 16, flexDirection: 'row', gap: 8 }}>
               {(['Morning', 'Evening'] as const).map((b) => {
                 const selected = form.watch('batch') === b;
@@ -778,21 +787,37 @@ export default function EditMemberScreen() {
                     key={b}
                     onPress={() => form.setValue('batch', b)}
                     style={{
+                      position: 'relative',
+                      overflow: 'visible',
                       flex: 1,
                       alignItems: 'center',
                       borderRadius: 16,
-                      paddingVertical: 16,
-                      backgroundColor: selected ? colors.primary : colors.elevated,
+                      paddingVertical: 14,
+                      backgroundColor: colors.card,
+                      borderWidth: selected ? 2 : 0,
+                      borderColor: colors.primary,
                     }}
                   >
-                    <Text
-                      style={{
-                        fontFamily: 'Poppins_600SemiBold',
-                        color: selected ? '#FFF' : colors.text,
-                      }}
-                    >
-                      {b}
-                    </Text>
+                    {selected ? (
+                      <View
+                        pointerEvents="none"
+                        style={{
+                          position: 'absolute',
+                          right: -8,
+                          top: -8,
+                          zIndex: 2,
+                          height: 22,
+                          width: 22,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          borderRadius: 11,
+                          backgroundColor: colors.primary,
+                        }}
+                      >
+                        <Ionicons name="checkmark" size={12} color="#FFF" />
+                      </View>
+                    ) : null}
+                    <Text style={{ fontFamily: 'Poppins_600SemiBold', color: colors.text }}>{b}</Text>
                   </Pressable>
                 );
               })}
@@ -823,7 +848,7 @@ export default function EditMemberScreen() {
 
             {moreOpen ? (
               <View style={{ marginBottom: 8 }}>
-                <FieldLabel color={colors.text}>Date of birth</FieldLabel>
+                <FieldLabel>Date of birth</FieldLabel>
                 <Pressable
                   style={{
                     ...fieldBg,
@@ -855,7 +880,7 @@ export default function EditMemberScreen() {
                   />
                 ) : null}
 
-                <FieldLabel color={colors.text}>Address</FieldLabel>
+                <FieldLabel>Address</FieldLabel>
                 <Controller
                   control={form.control}
                   name="address"
@@ -961,6 +986,7 @@ export default function EditMemberScreen() {
               }}
             >
               Select Plan
+              <Text style={{ color: colors.primary }}> *</Text>
             </Text>
 
             {plansLoading ? (
@@ -1052,6 +1078,90 @@ export default function EditMemberScreen() {
               </View>
             </View>
 
+            <View style={{ marginBottom: 16, flexDirection: 'row', gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <FieldLabel required>Joining date</FieldLabel>
+                <Pressable
+                  style={{
+                    ...fieldBg,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                  onPress={() => setShowDatePicker(true)}
+                >
+                  <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 16, color: colors.text }}>
+                    {formatDayMonth(joiningDate)}
+                  </Text>
+                  <Ionicons name="calendar" size={18} color={colors.muted} />
+                </Pressable>
+              </View>
+              <View style={{ flex: 1 }}>
+                <FieldLabel>Valid upto</FieldLabel>
+                <View style={{ ...fieldBg, justifyContent: 'center' }}>
+                  <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 16, color: colors.text }}>
+                    {validUpto ? formatDayMonth(validUpto) : '—'}
+                  </Text>
+                </View>
+              </View>
+            </View>
+            {showDatePicker ? (
+              <DateTimePicker
+                value={new Date(`${joiningDate}T00:00:00`)}
+                mode="date"
+                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                onChange={(_, date) => {
+                  setShowDatePicker(Platform.OS === 'ios');
+                  if (date) form.setValue('joining_date', date.toISOString().slice(0, 10));
+                }}
+              />
+            ) : null}
+
+            <Pressable
+              onPress={() => {
+                setIsPaid((v) => {
+                  const next = !v;
+                  if (next && (!amountPaid || amountPaid === '0') && total > 0) {
+                    setAmountPaid(String(total));
+                  }
+                  return next;
+                });
+              }}
+              style={{
+                marginBottom: 16,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                borderRadius: 16,
+                backgroundColor: colors.card,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+              }}
+            >
+              <View
+                style={{
+                  height: 20,
+                  width: 20,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: 4,
+                  backgroundColor: isPaid ? colors.primary : 'transparent',
+                  borderWidth: isPaid ? 0 : 1,
+                  borderColor: colors.muted,
+                }}
+              >
+                {isPaid ? <Ionicons name="checkmark" size={14} color="#FFF" /> : null}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: 'Poppins_500Medium', color: colors.text }}>Paid</Text>
+                <Text style={{ fontFamily: 'Poppins_400Regular', fontSize: 12, color: colors.muted }}>
+                  {isPaid
+                    ? 'Payment recorded for this plan'
+                    : 'Leave unchecked if they will pay later'}
+                </Text>
+              </View>
+            </Pressable>
+
             <View
               style={{
                 marginBottom: 16,
@@ -1083,6 +1193,18 @@ export default function EditMemberScreen() {
                   {withTrainer ? 'Yes' : 'No'}
                 </Text>
               </View>
+              <View style={{ marginBottom: 8, flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ color: colors.muted }}>Valid upto</Text>
+                <Text style={{ fontFamily: 'Poppins_500Medium', color: colors.text }}>
+                  {validUpto ? formatDayMonth(validUpto) : '—'}
+                </Text>
+              </View>
+              <View style={{ marginBottom: 8, flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ color: colors.muted }}>Paid</Text>
+                <Text style={{ fontFamily: 'Poppins_500Medium', color: colors.text }}>
+                  {isPaid ? 'Yes' : 'No'}
+                </Text>
+              </View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Text style={{ fontFamily: 'Poppins_700Bold', color: colors.text }}>Total</Text>
                 <Text style={{ fontFamily: 'Poppins_700Bold', color: colors.primary }}>
@@ -1091,21 +1213,25 @@ export default function EditMemberScreen() {
               </View>
             </View>
 
-            <FieldLabel color={colors.text}>Amount paid</FieldLabel>
-            <TextInput
-              style={{
-                ...fieldBg,
-                marginBottom: 8,
-                fontFamily: 'Poppins_500Medium',
-                fontSize: 16,
-                color: colors.text,
-              }}
-              keyboardType="numeric"
-              value={amountPaid}
-              onChangeText={setAmountPaid}
-              placeholder="0"
-              placeholderTextColor={colors.muted}
-            />
+            {isPaid ? (
+              <>
+                <FieldLabel required>Amount paid</FieldLabel>
+                <TextInput
+                  style={{
+                    ...fieldBg,
+                    marginBottom: 8,
+                    fontFamily: 'Poppins_500Medium',
+                    fontSize: 16,
+                    color: colors.text,
+                  }}
+                  keyboardType="numeric"
+                  value={amountPaid}
+                  onChangeText={setAmountPaid}
+                  placeholder="0"
+                  placeholderTextColor={colors.muted}
+                />
+              </>
+            ) : null}
             <View style={{ marginBottom: 20 }} />
 
             <Pressable
@@ -1160,22 +1286,6 @@ export default function EditMemberScreen() {
         onCancel={uploadProgress.cancel}
       />
     </SafeAreaView>
-  );
-}
-
-function FieldLabel({ children, color }: { children: string; color: string }) {
-  return (
-    <Text
-      style={{
-        marginBottom: 8,
-        fontFamily: 'Poppins_600SemiBold',
-        fontSize: 13,
-        letterSpacing: 0.2,
-        color,
-      }}
-    >
-      {children}
-    </Text>
   );
 }
 

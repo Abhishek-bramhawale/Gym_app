@@ -25,11 +25,13 @@ import { z } from 'zod';
 import { SquareCameraModal } from '@/components/add-member/square-camera-modal';
 import { StepIndicator } from '@/components/add-member/step-indicator';
 import { ProfilePhotoViewer } from '@/components/member/profile-photo-viewer';
+import { FieldLabel } from '@/components/ui/field-label';
 import { UploadProgressDialog } from '@/components/ui/upload-progress-dialog';
 import { useUploadProgress } from '@/hooks/use-upload-progress';
 import { pickFromGallery } from '@/lib/image';
 import { formatDayMonth, todayIST } from '@/lib/ist';
 import { createMember } from '@/lib/queries/create-member';
+import { createPaymentRecord, endDateFromStart } from '@/lib/queries/member-payments';
 import { fetchActivePlans } from '@/lib/queries/plans';
 import { useAppTheme } from '@/lib/theme-context';
 import { useUiStore } from '@/store/ui-store';
@@ -78,6 +80,7 @@ export default function AddMemberScreen() {
   const [showDobPicker, setShowDobPicker] = useState(false);
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [withTrainer, setWithTrainer] = useState(false);
+  const [paid, setPaid] = useState(false);
   const [saving, setSaving] = useState(false);
   const uploadProgress = useUploadProgress();
 
@@ -283,6 +286,21 @@ export default function AddMemberScreen() {
         photoUpload: photoUri ? uploadProgress.uploadOptionsFor(0) : undefined,
       });
 
+      if (paid) {
+        const planPrice = withTrainer
+          ? selectedPlan.price_with_trainer
+          : selectedPlan.price_without_trainer;
+        await createPaymentRecord({
+          member_id: memberId,
+          plan: selectedPlan,
+          with_trainer: withTrainer,
+          start_date: values.joining_date,
+          amount_paid: planPrice,
+          payment_mode: 'upi',
+          payment_date: values.joining_date,
+        });
+      }
+
       await queryClient.invalidateQueries({ queryKey: ['members-enriched'] });
       await queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
       allowLeaveRef.current = true;
@@ -296,14 +314,12 @@ export default function AddMemberScreen() {
     }
   }
 
+  const validUpto =
+    selectedPlan && joiningDate
+      ? endDateFromStart(joiningDate, selectedPlan.duration_months)
+      : null;
+
   const inputBg = 'rounded-2xl bg-app-chip px-4 py-3.5 dark:bg-dark-elevated';
-  const labelStyle = {
-    marginBottom: 8,
-    fontFamily: 'Poppins_600SemiBold' as const,
-    fontSize: 13,
-    letterSpacing: 0.2,
-    color: colors.text,
-  };
 
   return (
     <SafeAreaView className="flex-1 bg-app-bg dark:bg-dark-bg">
@@ -464,7 +480,7 @@ export default function AddMemberScreen() {
               </Pressable>
             </View>
 
-            <Text style={labelStyle}>Full Name</Text>
+            <FieldLabel required>Full Name</FieldLabel>
             <Controller
               control={form.control}
               name="full_name"
@@ -487,7 +503,7 @@ export default function AddMemberScreen() {
               <View className="mb-3" />
             )}
 
-            <Text style={labelStyle}>Phone Number</Text>
+            <FieldLabel required>Phone Number</FieldLabel>
             <Controller
               control={form.control}
               name="phone"
@@ -513,7 +529,7 @@ export default function AddMemberScreen() {
             )}
 
             <View className="mb-2 flex-row items-center justify-between">
-              <Text style={{ ...labelStyle, marginBottom: 0 }}>WhatsApp</Text>
+              <FieldLabel style={{ marginBottom: 0 }}>WhatsApp</FieldLabel>
               <Pressable
                 className="flex-row items-center gap-2"
                 onPress={() => {
@@ -553,7 +569,7 @@ export default function AddMemberScreen() {
               )}
             />
 
-            <Text style={labelStyle}>Gender</Text>
+            <FieldLabel>Gender</FieldLabel>
             <View className="mb-4 flex-row gap-2">
               {(['Male', 'Female', 'Other'] as const).map((g) => {
                 const selected = form.watch('gender') === g;
@@ -561,13 +577,34 @@ export default function AddMemberScreen() {
                   <Pressable
                     key={g}
                     onPress={() => form.setValue('gender', g)}
-                    className={`flex-1 items-center rounded-full py-3 ${
-                      selected ? '' : 'bg-app-chip dark:bg-dark-elevated'
-                    }`}
-                    style={selected ? { backgroundColor: colors.primary } : undefined}
+                    className="flex-1 items-center rounded-2xl bg-white py-3 dark:bg-dark-card"
+                    style={{
+                      position: 'relative',
+                      overflow: 'visible',
+                      borderWidth: selected ? 2 : 1,
+                      borderColor: selected ? colors.primary : 'transparent',
+                    }}
                   >
+                    {selected ? (
+                      <View
+                        style={{
+                          position: 'absolute',
+                          right: -8,
+                          top: -8,
+                          zIndex: 2,
+                          height: 22,
+                          width: 22,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          borderRadius: 11,
+                          backgroundColor: colors.primary,
+                        }}
+                      >
+                        <Ionicons name="checkmark" size={12} color="#FFF" />
+                      </View>
+                    ) : null}
                     <Text
-                      className={selected ? 'text-white' : 'text-app-text dark:text-white'}
+                      className="text-app-text dark:text-white"
                       style={{ fontFamily: 'Poppins_500Medium' }}
                     >
                       {g}
@@ -577,31 +614,7 @@ export default function AddMemberScreen() {
               })}
             </View>
 
-            <Text style={labelStyle}>Joining date</Text>
-            <Pressable
-              className={`${inputBg} mb-4 flex-row items-center justify-between`}
-              onPress={() => setShowDatePicker(true)}
-            >
-              <Text className="text-base text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
-                {formatDayMonth(joiningDate)}
-              </Text>
-              <Ionicons name="calendar" size={18} color="#9CA3AF" />
-            </Pressable>
-            {showDatePicker ? (
-              <DateTimePicker
-                value={new Date(`${joiningDate}T00:00:00`)}
-                mode="date"
-                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                onChange={(_, date) => {
-                  setShowDatePicker(Platform.OS === 'ios');
-                  if (date) {
-                    form.setValue('joining_date', date.toISOString().slice(0, 10));
-                  }
-                }}
-              />
-            ) : null}
-
-            <Text style={labelStyle}>Batch</Text>
+            <FieldLabel>Batch</FieldLabel>
             <View className="mb-4 flex-row gap-2">
               {(['Morning', 'Evening'] as const).map((b) => {
                 const selected = form.watch('batch') === b;
@@ -609,13 +622,34 @@ export default function AddMemberScreen() {
                   <Pressable
                     key={b}
                     onPress={() => form.setValue('batch', b)}
-                    className={`flex-1 items-center rounded-2xl py-4 ${
-                      selected ? '' : 'bg-app-chip dark:bg-dark-elevated'
-                    }`}
-                    style={selected ? { backgroundColor: colors.primary } : undefined}
+                    className="flex-1 items-center rounded-2xl bg-white py-3.5 dark:bg-dark-card"
+                    style={{
+                      position: 'relative',
+                      overflow: 'visible',
+                      borderWidth: selected ? 2 : 1,
+                      borderColor: selected ? colors.primary : 'transparent',
+                    }}
                   >
+                    {selected ? (
+                      <View
+                        style={{
+                          position: 'absolute',
+                          right: -8,
+                          top: -8,
+                          zIndex: 2,
+                          height: 22,
+                          width: 22,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          borderRadius: 11,
+                          backgroundColor: colors.primary,
+                        }}
+                      >
+                        <Ionicons name="checkmark" size={12} color="#FFF" />
+                      </View>
+                    ) : null}
                     <Text
-                      className={selected ? 'text-white' : 'text-app-text dark:text-white'}
+                      className="text-app-text dark:text-white"
                       style={{ fontFamily: 'Poppins_600SemiBold' }}
                     >
                       {b}
@@ -641,7 +675,7 @@ export default function AddMemberScreen() {
 
             {moreOpen ? (
               <View className="mb-2">
-                <Text style={labelStyle}>Date of birth</Text>
+                <FieldLabel>Date of birth</FieldLabel>
                 <Pressable
                   className={`${inputBg} mb-3 flex-row items-center justify-between`}
                   onPress={() => setShowDobPicker(true)}
@@ -667,7 +701,7 @@ export default function AddMemberScreen() {
                   />
                 ) : null}
 
-                <Text style={labelStyle}>Address</Text>
+                <FieldLabel>Address</FieldLabel>
                 <Controller
                   control={form.control}
                   name="address"
@@ -732,6 +766,7 @@ export default function AddMemberScreen() {
               style={{ fontFamily: 'Poppins_700Bold' }}
             >
               Select Plan
+              <Text style={{ color: colors.primary }}> *</Text>
             </Text>
 
             {plansLoading ? (
@@ -813,6 +848,66 @@ export default function AddMemberScreen() {
               </View>
             </View>
 
+            <View className="mb-4 flex-row gap-3">
+              <View className="flex-1">
+                <FieldLabel required>Joining date</FieldLabel>
+                <Pressable
+                  className={`${inputBg} flex-row items-center justify-between`}
+                  onPress={() => setShowDatePicker(true)}
+                >
+                  <Text className="text-base text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
+                    {formatDayMonth(joiningDate)}
+                  </Text>
+                  <Ionicons name="calendar" size={18} color="#9CA3AF" />
+                </Pressable>
+              </View>
+              <View className="flex-1">
+                <FieldLabel>Valid upto</FieldLabel>
+                <View className={`${inputBg}`}>
+                  <Text className="text-base text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
+                    {validUpto ? formatDayMonth(validUpto) : '—'}
+                  </Text>
+                </View>
+              </View>
+            </View>
+            {showDatePicker ? (
+              <DateTimePicker
+                value={new Date(`${joiningDate}T00:00:00`)}
+                mode="date"
+                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                onChange={(_, date) => {
+                  setShowDatePicker(Platform.OS === 'ios');
+                  if (date) {
+                    form.setValue('joining_date', date.toISOString().slice(0, 10));
+                  }
+                }}
+              />
+            ) : null}
+
+            <Pressable
+              className="mb-4 flex-row items-center gap-3 rounded-2xl bg-white px-4 py-3 dark:bg-dark-card"
+              onPress={() => setPaid((v) => !v)}
+            >
+              <View
+                className={`h-5 w-5 items-center justify-center rounded ${
+                  paid ? '' : 'border border-app-muted'
+                }`}
+                style={paid ? { backgroundColor: colors.primary } : undefined}
+              >
+                {paid ? <Ionicons name="checkmark" size={14} color="#FFF" /> : null}
+              </View>
+              <View className="flex-1">
+                <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
+                  Paid
+                </Text>
+                <Text className="text-xs text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_400Regular' }}>
+                  {paid
+                    ? 'Creates a payment for the plan price now'
+                    : 'Leave unchecked if they will pay later'}
+                </Text>
+              </View>
+            </Pressable>
+
             <View className="mb-4 rounded-2xl bg-white p-4 dark:bg-dark-card">
               <Text className="mb-3 text-xs uppercase text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_500Medium' }}>
                 Summary
@@ -829,6 +924,18 @@ export default function AddMemberScreen() {
                   {withTrainer ? 'Yes' : 'No'}
                 </Text>
               </View>
+              <View className="mb-2 flex-row justify-between">
+                <Text className="text-app-muted dark:text-dark-muted">Valid upto</Text>
+                <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
+                  {validUpto ? formatDayMonth(validUpto) : '—'}
+                </Text>
+              </View>
+              <View className="mb-2 flex-row justify-between">
+                <Text className="text-app-muted dark:text-dark-muted">Paid</Text>
+                <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
+                  {paid ? 'Yes' : 'No'}
+                </Text>
+              </View>
               <View className="flex-row justify-between">
                 <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_700Bold' }}>
                   Plan price
@@ -837,12 +944,14 @@ export default function AddMemberScreen() {
                   {formatINR(planPrice)}
                 </Text>
               </View>
-              <Text
-                className="mt-3 text-xs text-app-muted dark:text-dark-muted"
-                style={{ fontFamily: 'Poppins_400Regular' }}
-              >
-                No payment is created yet. Add a payment later from the member profile.
-              </Text>
+              {!paid ? (
+                <Text
+                  className="mt-3 text-xs text-app-muted dark:text-dark-muted"
+                  style={{ fontFamily: 'Poppins_400Regular' }}
+                >
+                  No payment is created yet. Add a payment later from the member profile.
+                </Text>
+              ) : null}
             </View>
 
             <View className="mb-5" />

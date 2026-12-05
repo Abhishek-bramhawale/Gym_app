@@ -6,8 +6,6 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, RefreshControl, ScrollView, Text, View, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
-
 const HEADER_BTN_SHADOW = {
   shadowColor: '#000',
   shadowOpacity: 0.1,
@@ -450,30 +448,12 @@ export default function MemberProfileScreen() {
             <View
               style={{
                 marginBottom: 12,
-                width: 132,
-                height: 132,
+                width: 120,
+                height: 120,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              {/* Very tight red halo (~6px outside avatar edge) */}
-              <Svg
-                width={132}
-                height={132}
-                style={{ position: 'absolute' }}
-                pointerEvents="none"
-              >
-                <Defs>
-                  <RadialGradient id="avatarRedGlow" cx="50%" cy="50%" r="50%">
-                    <Stop offset="0%" stopColor={colors.primary} stopOpacity={0} />
-                    <Stop offset="88%" stopColor={colors.primary} stopOpacity={0} />
-                    <Stop offset="92%" stopColor={colors.primary} stopOpacity={0.75} />
-                    <Stop offset="96%" stopColor={colors.primary} stopOpacity={0.35} />
-                    <Stop offset="100%" stopColor={colors.primary} stopOpacity={0} />
-                  </RadialGradient>
-                </Defs>
-                <Circle cx={66} cy={66} r={66} fill="url(#avatarRedGlow)" />
-              </Svg>
               <Pressable
                 onPress={() => {
                   if (localPreviewUri || data.photo_url) setPhotoViewerOpen(true);

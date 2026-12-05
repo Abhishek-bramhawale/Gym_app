@@ -33,13 +33,13 @@ type Props = {
 function statusMeta(status: MemberStatus, colors: ReturnType<typeof useAppTheme>['colors']) {
   switch (status) {
     case 'new':
-      return { label: 'New', bg: '#3B82F6' };
+      return { label: 'New', bg: colors.statusNew };
     case 'active':
-      return { label: 'Active', bg: '#2FA866' };
+      return { label: 'Active', bg: colors.statusActive };
     case 'expiring':
-      return { label: 'Expiring', bg: '#D4A017' };
+      return { label: 'Expiring', bg: colors.statusExpiring };
     case 'expired':
-      return { label: 'Expired', bg: '#E0301E' };
+      return { label: 'Expired', bg: colors.statusExpired };
     default:
       return { label: '', bg: colors.elevated };
   }
@@ -257,23 +257,33 @@ export function MemberCard({ member }: Props) {
 
           {showStatus ? (
             <View style={{ alignItems: 'flex-end', maxWidth: 120 }}>
-              <View
-                style={{
-                  borderRadius: 999,
-                  paddingHorizontal: 10,
-                  paddingVertical: 3,
-                  backgroundColor: status.bg,
-                }}
-              >
-                <Text
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                {member.reminders_paused ? (
+                  <Ionicons
+                    name="notifications-off-outline"
+                    size={14}
+                    color={colors.muted}
+                    accessibilityLabel="Reminders paused"
+                  />
+                ) : null}
+                <View
                   style={{
-                    fontFamily: 'Poppins_700Bold',
-                    fontSize: 11,
-                    color: '#FFFFFF',
+                    borderRadius: 999,
+                    paddingHorizontal: 10,
+                    paddingVertical: 3,
+                    backgroundColor: status.bg,
                   }}
                 >
-                  {status.label}
-                </Text>
+                  <Text
+                    style={{
+                      fontFamily: 'Poppins_700Bold',
+                      fontSize: 11,
+                      color: '#FFFFFF',
+                    }}
+                  >
+                    {status.label}
+                  </Text>
+                </View>
               </View>
               <Text
                 style={{
@@ -288,6 +298,13 @@ export function MemberCard({ member }: Props) {
                 {expiryCaption(member)}
               </Text>
             </View>
+          ) : member.reminders_paused ? (
+            <Ionicons
+              name="notifications-off-outline"
+              size={16}
+              color={colors.muted}
+              accessibilityLabel="Reminders paused"
+            />
           ) : null}
         </Animated.View>
       </GestureDetector>

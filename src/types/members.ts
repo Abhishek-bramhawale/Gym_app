@@ -13,6 +13,8 @@ export type MemberRow = {
   /** Denormalized from intended plan join when available */
   intended_plan_name?: string | null;
   intended_duration_months?: number | null;
+  /** Suppresses reminder/notification generation only — does not change status. */
+  reminders_paused?: boolean;
 };
 
 export type PaymentRow = {

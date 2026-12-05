@@ -173,7 +173,7 @@ export default function ReceiptScreen() {
             backgroundColor: colors.elevated,
           }}
         >
-          <Ionicons name="trash-outline" size={20} color="#E0301E" />
+          <Ionicons name="trash-outline" size={20} color={colors.primary} />
         </Pressable>
       </View>
 
@@ -337,7 +337,7 @@ export default function ReceiptScreen() {
           icon="trash-outline"
           label="Delete"
           bg={colors.elevated}
-          color="#E0301E"
+          color={colors.primary}
           onPress={confirmDelete}
         />
       </View>

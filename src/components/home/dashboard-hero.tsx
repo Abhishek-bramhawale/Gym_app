@@ -25,6 +25,7 @@ import Svg, {
 } from 'react-native-svg';
 
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
+import { darkenHex, lightenHex } from '@/lib/color-utils';
 import { greetingIST } from '@/lib/ist';
 import { ensureNotificationsRealtime } from '@/lib/notifications-realtime';
 import { loadOwnerProfile } from '@/lib/owner-profile';
@@ -45,11 +46,13 @@ function HeroBannerSvg({
   height,
   curve,
   underFill,
+  primary,
 }: {
   width: number;
   height: number;
   curve: number;
   underFill: string;
+  primary: string;
 }) {
   const sideY = height - curve;
   // Gentle continuous arc across full width
@@ -61,15 +64,19 @@ function HeroBannerSvg({
     `Z`,
   ].join(' ');
 
+  const mid = darkenHex(primary, 0.35);
+  const deep = darkenHex(primary, 0.55);
+  const tip = lightenHex(primary, 0.08);
+
   return (
     <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
       <Defs>
         <SvgGradient id="heroLR" x1="0%" y1="30%" x2="100%" y2="70%">
           <Stop offset="0%" stopColor="#0A0A0A" />
-          <Stop offset="25%" stopColor="#1A0A0A" />
-          <Stop offset="50%" stopColor="#8B1519" />
-          <Stop offset="75%" stopColor="#C41E12" />
-          <Stop offset="100%" stopColor="#E83320" />
+          <Stop offset="25%" stopColor={darkenHex(primary, 0.75)} />
+          <Stop offset="50%" stopColor={deep} />
+          <Stop offset="75%" stopColor={mid} />
+          <Stop offset="100%" stopColor={tip} />
         </SvgGradient>
       </Defs>
 
@@ -230,6 +237,7 @@ export function DashboardHero() {
         height={bannerH}
         curve={curve}
         underFill={colors.bg}
+        primary={colors.primary}
       />
 
       <View
@@ -280,7 +288,10 @@ export function DashboardHero() {
               <Ionicons name="notifications-outline" size={20} color="#FFFFFF" />
             </PressableHighlight>
             {unread > 0 ? (
-              <View pointerEvents="none" style={[styles.badge, { zIndex: 2 }]}>
+              <View
+                pointerEvents="none"
+                style={[styles.badge, { zIndex: 2, backgroundColor: colors.primary }]}
+              >
                 <Text style={styles.badgeText}>{badgeLabel}</Text>
               </View>
             ) : null}
@@ -350,7 +361,6 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#E0301E',
     borderWidth: 1.5,
     borderColor: '#1A0808',
   },

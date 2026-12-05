@@ -136,6 +136,29 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const colors = useMemo(() => colorsFor(presetId, mode), [presetId, mode]);
 
+  // Keep NativeWind tokens (bg-app-*, primary, dark:*) in sync with the active preset
+  const cssVars = useMemo(
+    () =>
+      ({
+        ['--color-primary' as string]: colors.primary,
+        ['--color-bg' as string]: colors.bg,
+        ['--color-card' as string]: colors.card,
+        ['--color-elevated' as string]: colors.elevated,
+        ['--color-text' as string]: colors.text,
+        ['--color-muted' as string]: colors.muted,
+        ['--color-border' as string]: colors.border,
+        ['--color-chip' as string]: colors.chip,
+        ['--color-status-expired' as string]: colors.statusExpired,
+      }) as Record<string, string>,
+    [colors]
+  );
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const root = document.documentElement;
+    Object.entries(cssVars).forEach(([key, value]) => root.style.setProperty(key, value));
+  }, [cssVars]);
+
   const value = useMemo(
     () => ({
       presetId,
@@ -155,7 +178,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     <ThemeContext.Provider value={value}>
       <View
         className={mode === 'dark' ? 'dark flex-1' : 'flex-1'}
-        style={{ flex: 1, backgroundColor: colors.bg }}
+        style={[{ flex: 1, backgroundColor: colors.bg }, cssVars as object]}
       >
         {children}
       </View>

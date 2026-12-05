@@ -36,25 +36,28 @@ const DELETE_SLOT = 72;
 const DELETE_BTN = 44;
 const OPEN_THRESHOLD = 36;
 
-function typeMeta(type: NotificationType): {
+function typeMeta(
+  type: NotificationType,
+  colors: ReturnType<typeof useAppTheme>['colors']
+): {
   icon: keyof typeof Ionicons.glyphMap;
   color: string;
 } {
   switch (type) {
     case 'expired':
     case 'expiring_today':
-      return { icon: 'alert-circle', color: '#E0301E' };
+      return { icon: 'alert-circle', color: colors.statusExpired };
     case 'expiring_3d':
     case 'expiring_7d':
-      return { icon: 'time', color: '#F59E0B' };
+      return { icon: 'time', color: colors.statusExpiring };
     case 'due_payment':
-      return { icon: 'notifications', color: '#6B7280' };
+      return { icon: 'notifications', color: colors.muted };
     case 'birthday':
-      return { icon: 'gift', color: '#22C55E' };
+      return { icon: 'gift', color: colors.statusActive };
     case 'backup_completed':
       return { icon: 'cloud-done', color: '#0EA5E9' };
     default:
-      return { icon: 'notifications', color: '#6B7280' };
+      return { icon: 'notifications', color: colors.muted };
   }
 }
 
@@ -68,7 +71,7 @@ function NotificationRow({
   onDelete: () => void;
 }) {
   const { colors } = useAppTheme();
-  const meta = typeMeta(item.type);
+  const meta = typeMeta(item.type, colors);
   const unread = !item.is_read;
   const translateX = useSharedValue(0);
   const startX = useSharedValue(0);
@@ -141,7 +144,7 @@ function NotificationRow({
             borderRadius: DELETE_BTN / 2,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: '#E0301E',
+            backgroundColor: colors.primary,
           }}
         >
           <Ionicons name="trash-outline" size={18} color="#FFFFFF" />

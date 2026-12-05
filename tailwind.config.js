@@ -6,28 +6,29 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        primary: '#E0301E',
+        // CSS vars are synced from ThemeProvider when appearance changes
+        primary: 'var(--color-primary)',
         app: {
-          bg: '#F7F7F8',
-          card: '#FFFFFF',
-          text: '#1A1A1A',
-          muted: '#6B7280',
-          border: '#E5E7EB',
-          chip: '#F0F0F3',
+          bg: 'var(--color-bg)',
+          card: 'var(--color-card)',
+          text: 'var(--color-text)',
+          muted: 'var(--color-muted)',
+          border: 'var(--color-border)',
+          chip: 'var(--color-chip)',
         },
         dark: {
-          bg: '#000000',
-          card: '#1A1A1A',
-          elevated: '#242424',
-          text: '#FFFFFF',
-          muted: '#9CA3AF',
-          border: '#2A2A2A',
-          chip: '#2A2A2A',
+          bg: 'var(--color-bg)',
+          card: 'var(--color-card)',
+          elevated: 'var(--color-elevated)',
+          text: 'var(--color-text)',
+          muted: 'var(--color-muted)',
+          border: 'var(--color-border)',
+          chip: 'var(--color-chip)',
         },
         status: {
           active: '#22C55E',
           expiring: '#F59E0B',
-          expired: '#E0301E',
+          expired: 'var(--color-status-expired)',
         },
       },
       borderRadius: {

@@ -11,14 +11,14 @@ type Props = {
 };
 
 export function ProgressRing({ percent, active, total, size = 128 }: Props) {
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
   const stroke = 12;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
   const clamped = Math.max(0, Math.min(100, percent));
   const offset = circumference - (clamped / 100) * circumference;
-  const discFill = isDark ? colors.card : '#FFFFFF';
-  const track = isDark ? '#2A2A2A' : '#F3F4F6';
+  const discFill = colors.card;
+  const track = colors.elevated;
 
   return (
     <View

@@ -59,7 +59,7 @@ export default function EditMemberScreen() {
   const allowLeaveRef = useRef(false);
   const dirtyRef = useRef(false);
 
-  const [step, setStep] = useState<0 | 1 | 2>(0);
+  const [step, setStep] = useState<0 | 1 | 2>(1);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [photoViewerOpen, setPhotoViewerOpen] = useState(false);

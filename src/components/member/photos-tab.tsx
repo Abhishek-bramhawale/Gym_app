@@ -362,7 +362,7 @@ export function PhotosTab({ member }: Props) {
             ))
           )}
 
-          <View className="mt-2 flex-row justify-end gap-2">
+          <View className="mt-2 flex-row justify-center gap-2">
             <Pressable
               className="flex-row items-center gap-2 rounded-full bg-app-chip px-4 py-3 dark:bg-dark-elevated"
               onPress={() => void startAdd('gallery')}

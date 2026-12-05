@@ -2,16 +2,17 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, RefreshControl, Text, TextInput, View, Pressable } from 'react-native';
+import { FlatList, Pressable, RefreshControl, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
-  DEFAULT_FILTERS,
-  FilterSortSheet,
-  type MemberFilters,
+    DEFAULT_FILTERS,
+    FilterSortSheet,
+    type MemberFilters,
 } from '@/components/members/filter-sort-sheet';
 import { MemberCard, MemberCardSkeleton } from '@/components/members/member-card';
 import { AppHeader } from '@/components/ui/app-header';
+import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { fetchEnrichedMembers } from '@/lib/queries/gym-data';
 import { useAppTheme } from '@/lib/theme-context';
 import type { MemberWithMembership } from '@/types/members';
@@ -180,9 +181,13 @@ export default function MembersScreen() {
               onChangeText={setSearch}
             />
           </View>
-          <Pressable
-            className="h-12 w-12 items-center justify-center rounded-2xl"
+          <PressableHighlight
+            radius={24}
             style={{
+              height: 48,
+              width: 48,
+              alignItems: 'center',
+              justifyContent: 'center',
               backgroundColor: filtersActive ? colors.primaryMuted : colors.card,
             }}
             onPress={() => {
@@ -195,7 +200,7 @@ export default function MembersScreen() {
               size={20}
               color={filtersActive ? colors.primary : colors.text}
             />
-          </Pressable>
+          </PressableHighlight>
         </View>
 
         <FlatList
@@ -207,7 +212,7 @@ export default function MembersScreen() {
           renderItem={({ item }) => {
             const selected = quickChip === item.key;
             return (
-              <Pressable
+              <PressableHighlight
                 onPress={() => {
                   setQuickChip(item.key);
                   const status =
@@ -217,8 +222,8 @@ export default function MembersScreen() {
                   setAppliedFilters((prev) => ({ ...prev, status }));
                   setDraftFilters((prev) => ({ ...prev, status }));
                 }}
+                radius={999}
                 style={{
-                  borderRadius: 999,
                   paddingHorizontal: 12,
                   paddingVertical: 5,
                   backgroundColor: selected ? colors.primary : colors.card,
@@ -233,7 +238,7 @@ export default function MembersScreen() {
                 >
                   {item.label}
                 </Text>
-              </Pressable>
+              </PressableHighlight>
             );
           }}
         />

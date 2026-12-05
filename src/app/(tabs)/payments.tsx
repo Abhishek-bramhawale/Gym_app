@@ -3,23 +3,24 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import {
-  FlatList,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
+    FlatList,
+    Pressable,
+    RefreshControl,
+    ScrollView,
+    Text,
+    TextInput,
+    View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import {
-  DEFAULT_PAYMENT_FILTERS,
-  PaymentFilterSheet,
-  type PaymentFilters,
-} from '@/components/payments/payment-filter-sheet';
 import { MemberAvatar } from '@/components/members/member-avatar';
+import {
+    DEFAULT_PAYMENT_FILTERS,
+    PaymentFilterSheet,
+    type PaymentFilters,
+} from '@/components/payments/payment-filter-sheet';
 import { AppHeader } from '@/components/ui/app-header';
+import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { ListSkeleton } from '@/components/ui/skeleton';
 import { formatINR } from '@/lib/format';
 import { addDaysISO, currentYearMonthIST, formatDayMonth, todayIST } from '@/lib/ist';
@@ -228,7 +229,8 @@ export default function PaymentsScreen() {
               </Pressable>
             ) : null}
           </View>
-          <Pressable
+          <PressableHighlight
+            radius={24}
             onPress={() => {
               setDraftFilters(appliedFilters);
               setSheetOpen(true);
@@ -238,7 +240,6 @@ export default function PaymentsScreen() {
               width: 48,
               alignItems: 'center',
               justifyContent: 'center',
-              borderRadius: 16,
               backgroundColor: filtersActive ? colors.primaryMuted : colors.card,
             }}
           >
@@ -247,7 +248,7 @@ export default function PaymentsScreen() {
               size={20}
               color={filtersActive ? colors.primary : colors.text}
             />
-          </Pressable>
+          </PressableHighlight>
         </View>
 
         <ScrollView
@@ -258,15 +259,15 @@ export default function PaymentsScreen() {
           {MODE_CHIPS.map((item) => {
             const selected = modeChip === item.key;
             return (
-              <Pressable
+              <PressableHighlight
                 key={item.key}
                 onPress={() => {
                   setModeChip(item.key);
                   setAppliedFilters((prev) => ({ ...prev, mode: item.key }));
                   setDraftFilters((prev) => ({ ...prev, mode: item.key }));
                 }}
+                radius={999}
                 style={{
-                  borderRadius: 999,
                   paddingHorizontal: 16,
                   paddingVertical: 8,
                   backgroundColor: selected ? colors.primary : colors.card,
@@ -281,7 +282,7 @@ export default function PaymentsScreen() {
                 >
                   {item.label}
                 </Text>
-              </Pressable>
+              </PressableHighlight>
             );
           })}
         </ScrollView>
@@ -352,11 +353,11 @@ export default function PaymentsScreen() {
           renderItem={({ item }) => {
             const { name, photo } = memberInfo(item);
             return (
-              <Pressable
+              <PressableHighlight
                 onPress={() => router.push(`/receipt/${item.id}` as `/receipt/${string}`)}
+                radius={16}
                 style={{
                   marginBottom: 10,
-                  borderRadius: 16,
                   backgroundColor: colors.card,
                   padding: 14,
                   flexDirection: 'row',
@@ -399,7 +400,7 @@ export default function PaymentsScreen() {
                     {item.payment_mode ? ` · ${item.payment_mode.toUpperCase()}` : ''}
                   </Text>
                 </View>
-              </Pressable>
+              </PressableHighlight>
             );
           }}
         />

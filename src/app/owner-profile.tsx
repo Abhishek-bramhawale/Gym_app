@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SquareCameraModal } from '@/components/add-member/square-camera-modal';
 import { ProfilePhotoViewer } from '@/components/member/profile-photo-viewer';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
+import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { FormPageSkeleton } from '@/components/ui/skeleton';
 import { pickFromGallery } from '@/lib/image';
 import {
@@ -356,11 +357,12 @@ export default function OwnerProfileScreen() {
             style={{
               backgroundColor: colors.card,
               borderRadius: 20,
-              paddingHorizontal: 14,
+              overflow: 'hidden',
               marginBottom: 16,
             }}
           >
             <ProfileRow
+              first
               colors={colors}
               icon="camera-outline"
               title="Edit profile photo"
@@ -457,6 +459,7 @@ function ProfileRow({
   subtitle,
   onPress,
   showChevron = true,
+  first,
   last,
 }: {
   colors: ReturnType<typeof useAppTheme>['colors'];
@@ -465,19 +468,24 @@ function ProfileRow({
   subtitle?: string;
   onPress?: () => void;
   showChevron?: boolean;
+  first?: boolean;
   last?: boolean;
 }) {
+  const rowStyle = {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+    ...(first ? { borderTopLeftRadius: 20, borderTopRightRadius: 20 } : null),
+    ...(last ? { borderBottomLeftRadius: 20, borderBottomRightRadius: 20 } : null),
+    ...(first && last ? { borderRadius: 20 } : null),
+  };
+
   const body = (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        paddingVertical: 14,
-        borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
-        borderBottomColor: colors.border,
-      }}
-    >
+    <>
       <View
         style={{
           height: 40,
@@ -510,9 +518,15 @@ function ProfileRow({
       {showChevron && onPress ? (
         <Ionicons name="chevron-forward" size={18} color={colors.muted} />
       ) : null}
-    </View>
+    </>
   );
 
-  if (!onPress) return body;
-  return <Pressable onPress={onPress}>{body}</Pressable>;
+  if (!onPress) {
+    return <View style={rowStyle}>{body}</View>;
+  }
+  return (
+    <PressableHighlight onPress={onPress} style={rowStyle}>
+      {body}
+    </PressableHighlight>
+  );
 }

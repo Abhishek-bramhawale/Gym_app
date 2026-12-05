@@ -14,6 +14,7 @@ import {
 } from '@/components/member/upload-progress-dialog';
 import { ZoomableImage } from '@/components/member/zoomable-image';
 import { MemberAvatar } from '@/components/members/member-avatar';
+import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { cloudinaryLarge, cloudinaryThumb, UploadAbortedError } from '@/lib/cloudinary';
 import { formatDayMonth, todayIST } from '@/lib/ist';
 import { monthYearLabel } from '@/lib/format';
@@ -350,9 +351,10 @@ export function PhotosTab({ member }: Props) {
                 </Text>
                 <View className="flex-row flex-wrap" style={{ gap: 8 }}>
                   {items.map((photo) => (
-                    <Pressable
+                    <PressableHighlight
                       key={photo.id}
                       onPress={() => setViewer(photo)}
+                      radius={12}
                       style={{ width: '31.5%' }}
                     >
                       <Image
@@ -366,7 +368,7 @@ export function PhotosTab({ member }: Props) {
                       >
                         {formatDayMonth(photo.taken_at.slice(0, 10))}
                       </Text>
-                    </Pressable>
+                    </PressableHighlight>
                   ))}
                 </View>
               </View>

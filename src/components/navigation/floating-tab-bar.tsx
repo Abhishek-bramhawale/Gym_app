@@ -1,6 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Text, View, Pressable } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { Platform, Pressable, Text, View } from 'react-native';
 
+import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { useAppTheme } from '@/lib/theme-context';
 import { useUiStore } from '@/store/ui-store';
 
@@ -50,6 +52,9 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
   const right = TABS.slice(2);
 
   function go(routeName: string) {
+    if (Platform.OS !== 'web') {
+      void Haptics.selectionAsync();
+    }
     const route = state.routes.find((r: TabRoute) => r.name === routeName);
     if (!route) return;
     const event = emitter.emit({
@@ -65,8 +70,12 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
   function TabItem({ name, label, icon, iconOutline }: (typeof TABS)[number]) {
     const focused = state.routes[state.index]?.name === name;
     const color = focused ? colors.primary : inactive;
+    // No PressableHighlight on the 4 main tabs — plain press + haptics only
     return (
-      <Pressable className="flex-1 items-center justify-center gap-1 py-2" onPress={() => go(name)}>
+      <Pressable
+        className="flex-1 items-center justify-center gap-1 py-2"
+        onPress={() => go(name)}
+      >
         <Ionicons name={focused ? icon : iconOutline} size={22} color={color} />
         <Text
           className="text-[11px]"
@@ -98,13 +107,19 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
           ))}
         </View>
 
-        <Pressable
+        <PressableHighlight
           accessibilityRole="button"
           accessibilityLabel={quickOpen ? 'Close quick actions' : 'Open quick actions'}
-          className="absolute bottom-2 h-16 w-16 items-center justify-center rounded-full"
+          radius={32}
           style={{
+            position: 'absolute',
+            bottom: 8,
             left: '50%',
             marginLeft: -32,
+            height: 64,
+            width: 64,
+            alignItems: 'center',
+            justifyContent: 'center',
             backgroundColor: colors.primary,
             elevation: 8,
             shadowColor: colors.primary,
@@ -118,7 +133,7 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
           }}
         >
           <Ionicons name={quickOpen ? 'close' : 'add'} size={32} color="#FFFFFF" />
-        </Pressable>
+        </PressableHighlight>
       </View>
     </View>
   );

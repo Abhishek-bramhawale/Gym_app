@@ -14,6 +14,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DraggableBottomSheet } from '@/components/ui/draggable-bottom-sheet';
+import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { ListSkeleton } from '@/components/ui/skeleton';
 import { formatINR } from '@/lib/format';
 import {
@@ -204,12 +205,12 @@ export default function PlansPricingScreen() {
             </Text>
           ) : (
             plans.map((plan) => (
-              <Pressable
+              <PressableHighlight
                 key={plan.id}
                 onPress={() => openEdit(plan)}
+                radius={20}
                 style={{
                   backgroundColor: colors.card,
-                  borderRadius: 20,
                   padding: 16,
                   marginBottom: 12,
                 }}
@@ -287,7 +288,7 @@ export default function PlansPricingScreen() {
                     </Text>
                   </View>
                 </View>
-              </Pressable>
+              </PressableHighlight>
             ))
           )}
         </ScrollView>

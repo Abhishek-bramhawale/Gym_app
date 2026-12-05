@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
-import { Dimensions, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Dimensions, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   interpolate,
@@ -24,6 +24,7 @@ import Svg, {
     LinearGradient as SvgGradient,
 } from 'react-native-svg';
 
+import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { greetingIST } from '@/lib/ist';
 import { ensureNotificationsRealtime } from '@/lib/notifications-realtime';
 import { loadOwnerProfile } from '@/lib/owner-profile';
@@ -252,10 +253,11 @@ export function DashboardHero() {
         </View>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Pressable
+          <PressableHighlight
             onPress={toggleTheme}
             accessibilityRole="button"
             accessibilityLabel={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            radius={20}
             style={iconBtn}
           >
             <Ionicons
@@ -263,28 +265,33 @@ export function DashboardHero() {
               size={20}
               color="#FFFFFF"
             />
-          </Pressable>
+          </PressableHighlight>
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'
-            }
-            style={[iconBtn, { position: 'relative' }]}
-            onPress={() => router.push('/notifications')}
-          >
-            <Ionicons name="notifications-outline" size={20} color="#FFFFFF" />
+          <View style={{ position: 'relative', height: 40, width: 40 }}>
+            <PressableHighlight
+              accessibilityRole="button"
+              accessibilityLabel={
+                unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'
+              }
+              radius={20}
+              style={iconBtn}
+              onPress={() => router.push('/notifications')}
+            >
+              <Ionicons name="notifications-outline" size={20} color="#FFFFFF" />
+            </PressableHighlight>
             {unread > 0 ? (
-              <View style={styles.badge}>
+              <View pointerEvents="none" style={[styles.badge, { zIndex: 2 }]}>
                 <Text style={styles.badgeText}>{badgeLabel}</Text>
               </View>
             ) : null}
-          </Pressable>
+          </View>
 
-          <Pressable
+          <PressableHighlight
             onPress={() => router.push('/owner-profile')}
             accessibilityRole="button"
             accessibilityLabel="Owner profile"
+            radius={20}
+            style={{ height: 40, width: 40 }}
           >
             <Image
               source={
@@ -293,7 +300,7 @@ export function DashboardHero() {
               style={styles.avatar}
               contentFit="cover"
             />
-          </Pressable>
+          </PressableHighlight>
         </View>
       </View>
 

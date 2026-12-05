@@ -2,10 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SettingsRow } from '@/components/more/settings-row';
+import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { loadGymProfile } from '@/lib/settings-storage';
 import { supabase } from '@/lib/supabase';
 import { useAppTheme } from '@/lib/theme-context';
@@ -56,11 +57,11 @@ export default function MoreScreen() {
         </Text>
 
         {/* Gym profile */}
-        <Pressable
+        <PressableHighlight
           onPress={() => router.push('/edit-gym-profile')}
+          radius={24}
           style={{
             backgroundColor: colors.card,
-            borderRadius: 24,
             padding: 16,
             flexDirection: 'row',
             alignItems: 'center',
@@ -88,7 +89,7 @@ export default function MoreScreen() {
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-        </Pressable>
+        </PressableHighlight>
 
         {/* Settings group */}
         <Text
@@ -111,6 +112,7 @@ export default function MoreScreen() {
           }}
         >
           <SettingsRow
+            first
             icon="pricetags"
             iconColor="#FFFFFF"
             iconBg="#8B5CF6"
@@ -166,13 +168,14 @@ export default function MoreScreen() {
           }}
         >
           <SettingsRow
+            first
+            last
             icon="color-palette"
             iconColor="#FFFFFF"
             iconBg="#14B8A6"
             title="Appearance"
             subtitle={`${preset.name} · ${mode === 'dark' ? 'Dark' : 'Light'}`}
             onPress={() => router.push('/appearance')}
-            last
           />
         </View>
 
@@ -185,13 +188,14 @@ export default function MoreScreen() {
           }}
         >
           <SettingsRow
+            first
+            last
             icon="log-out"
             iconColor="#FFFFFF"
             iconBg="#EF4444"
             title="Log out"
             onPress={confirmLogout}
             danger
-            last
           />
         </View>
       </ScrollView>

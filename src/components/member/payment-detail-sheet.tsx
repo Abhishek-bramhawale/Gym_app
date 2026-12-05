@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Alert, Linking, Pressable, Text, View } from 'react-native';
+import { Alert, Linking, Text, View } from 'react-native';
 
 import { DraggableBottomSheet } from '@/components/ui/draggable-bottom-sheet';
+import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { formatINR } from '@/lib/format';
 import { formatDayMonth } from '@/lib/ist';
 import type { MemberPayment } from '@/lib/queries/member-payments';
@@ -163,18 +164,18 @@ export function PaymentDetailSheet({ visible, payment, member, onClose, onDelete
         </View>
 
         <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
-          <Pressable
+          <PressableHighlight
             onPress={() => {
               onClose();
               router.push(`/receipt/${payment.id}` as `/receipt/${string}`);
             }}
+            radius={999}
             style={{
               flex: 1,
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
               gap: 8,
-              borderRadius: 999,
               borderWidth: 1.5,
               borderColor: colors.text,
               paddingVertical: 13,
@@ -184,17 +185,17 @@ export function PaymentDetailSheet({ visible, payment, member, onClose, onDelete
             <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 14, color: colors.text }}>
               View Receipt
             </Text>
-          </Pressable>
+          </PressableHighlight>
 
-          <Pressable
+          <PressableHighlight
             onPress={() => void sharePaymentWhatsApp(member, payment)}
+            radius={999}
             style={{
               flex: 1,
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
               gap: 8,
-              borderRadius: 999,
               backgroundColor: '#25D366',
               paddingVertical: 13,
             }}
@@ -203,17 +204,17 @@ export function PaymentDetailSheet({ visible, payment, member, onClose, onDelete
             <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 14, color: '#FFFFFF' }}>
               WhatsApp
             </Text>
-          </Pressable>
+          </PressableHighlight>
         </View>
 
-        <Pressable
+        <PressableHighlight
           onPress={confirmDelete}
+          radius={999}
           style={{
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
             gap: 8,
-            borderRadius: 999,
             backgroundColor: colors.elevated,
             paddingVertical: 13,
             marginBottom: 10,
@@ -223,13 +224,13 @@ export function PaymentDetailSheet({ visible, payment, member, onClose, onDelete
           <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 14, color: '#E0301E' }}>
             Delete payment
           </Text>
-        </Pressable>
+        </PressableHighlight>
 
-        <Pressable
+        <PressableHighlight
           onPress={onClose}
+          radius={999}
           style={{
             alignItems: 'center',
-            borderRadius: 999,
             backgroundColor: colors.elevated,
             paddingVertical: 14,
           }}
@@ -237,7 +238,7 @@ export function PaymentDetailSheet({ visible, payment, member, onClose, onDelete
           <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 15, color: colors.muted }}>
             Done
           </Text>
-        </Pressable>
+        </PressableHighlight>
       </View>
     </DraggableBottomSheet>
   );

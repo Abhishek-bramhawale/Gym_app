@@ -1,6 +1,8 @@
 import { Image } from 'expo-image';
 import { Text, View } from 'react-native';
 
+import { useAppTheme } from '@/lib/theme-context';
+
 type Props = {
   name: string;
   uri?: string | null;
@@ -8,6 +10,7 @@ type Props = {
 };
 
 export function MemberAvatar({ name, uri, size = 48 }: Props) {
+  const { colors } = useAppTheme();
   const initials = name
     .split(' ')
     .filter(Boolean)
@@ -25,14 +28,26 @@ export function MemberAvatar({ name, uri, size = 48 }: Props) {
     );
   }
 
+  // Bordered empty state — stays readable when the row gets a gray press overlay
   return (
     <View
-      className="items-center justify-center bg-app-chip dark:bg-dark-elevated"
-      style={{ width: size, height: size, borderRadius: size / 2 }}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.bg,
+        borderWidth: 1.5,
+        borderColor: colors.border,
+      }}
     >
       <Text
-        className="text-app-text dark:text-white"
-        style={{ fontFamily: 'Poppins_600SemiBold', fontSize: size * 0.32 }}
+        style={{
+          fontFamily: 'Poppins_600SemiBold',
+          fontSize: size * 0.32,
+          color: colors.muted,
+        }}
       >
         {initials || '?'}
       </Text>

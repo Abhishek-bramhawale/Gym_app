@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MemberAvatar } from '@/components/members/member-avatar';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
+import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { FormPageSkeleton, ListSkeleton } from '@/components/ui/skeleton';
 import { formatDayMonth, todayIST } from '@/lib/ist';
 import { fetchEnrichedMembers } from '@/lib/queries/gym-data';
@@ -303,17 +304,17 @@ export default function AddPaymentScreen() {
                 </Text>
               }
               renderItem={({ item }: { item: MemberWithMembership }) => (
-                <Pressable
+                <PressableHighlight
                   onPress={() => {
                     setPickedMemberId(item.id);
                     setMemberSearch('');
                   }}
+                  radius={14}
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: 10,
                     marginBottom: 8,
-                    borderRadius: 14,
                     backgroundColor: colors.card,
                     padding: 10,
                   }}
@@ -327,7 +328,7 @@ export default function AddPaymentScreen() {
                       {item.phone}
                     </Text>
                   </View>
-                </Pressable>
+                </PressableHighlight>
               )}
             />
           )}

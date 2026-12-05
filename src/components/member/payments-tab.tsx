@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, Text, View, Pressable } from 'react-native';
 
 import { PaymentDetailSheet } from '@/components/member/payment-detail-sheet';
+import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { formatDayMonth } from '@/lib/ist';
 import { formatINR } from '@/lib/format';
 import {
@@ -102,16 +103,21 @@ export function PaymentsTab({ member }: Props) {
                 style={{ backgroundColor: colors.primary }}
               />
               {payments.map((payment) => (
-                <Pressable
-                  key={payment.id}
-                  className="mb-3 flex-row"
-                  onPress={() => setSelected(payment)}
-                >
+                <View key={payment.id} className="mb-3 flex-row">
                   <View
                     className="absolute -left-4 top-5 h-3.5 w-3.5 rounded-full border-2 bg-dark-bg"
                     style={{ borderColor: colors.primary }}
                   />
-                  <View className="ml-3 flex-1 rounded-2xl bg-white p-3.5 dark:bg-dark-card">
+                  <PressableHighlight
+                    radius={16}
+                    onPress={() => setSelected(payment)}
+                    style={{
+                      marginLeft: 12,
+                      flex: 1,
+                      padding: 14,
+                      backgroundColor: colors.card,
+                    }}
+                  >
                     <Text
                       className="text-xl text-app-text dark:text-white"
                       style={{ fontFamily: 'Poppins_700Bold' }}
@@ -146,8 +152,8 @@ export function PaymentsTab({ member }: Props) {
                           : formatDayMonth(payment.created_at.slice(0, 10))}
                       </Text>
                     </View>
-                  </View>
-                </Pressable>
+                  </PressableHighlight>
+                </View>
               ))}
             </View>
           )}

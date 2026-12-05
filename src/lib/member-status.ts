@@ -88,7 +88,7 @@ export function enrichMembers(
 
 export function planLabel(member: MemberWithMembership): string {
   if (!member.duration_months) {
-    if (member.status === 'new') return 'Signed up · awaiting payment';
+    if (member.status === 'new') return 'Awaiting plan';
     return 'No plan';
   }
   const trainer = member.with_trainer ? 'With Trainer' : 'Without Trainer';

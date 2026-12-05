@@ -100,6 +100,8 @@ function typeHeading(type: NotificationType): string {
       return 'Expiring in 7 days';
     case 'due_payment':
       return 'Payment notice';
+    case 'backup_completed':
+      return 'Database backup';
     default:
       return 'Notification';
   }

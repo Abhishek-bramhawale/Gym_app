@@ -100,8 +100,8 @@ export default function BackupExportScreen() {
             marginBottom: 16,
           }}
         >
-          Manual on-demand CSV export for the owner. Weekly automated database backups are handled
-          separately.
+          Manual on-demand CSV export for the owner. Weekly automated database backups run via
+          GitHub Actions (Sundays) and land in private Supabase Storage.
         </Text>
 
         <View style={{ backgroundColor: colors.card, borderRadius: 24, overflow: 'hidden' }}>

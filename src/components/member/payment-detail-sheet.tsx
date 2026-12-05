@@ -6,6 +6,7 @@ import { DraggableBottomSheet } from '@/components/ui/draggable-bottom-sheet';
 import { formatINR } from '@/lib/format';
 import { formatDayMonth } from '@/lib/ist';
 import type { MemberPayment } from '@/lib/queries/member-payments';
+import { fillWhatsAppTemplate, loadWhatsAppTemplates } from '@/lib/settings-storage';
 import { useAppTheme } from '@/lib/theme-context';
 
 type MemberLite = {
@@ -64,28 +65,40 @@ function Row({
   );
 }
 
-export function buildPaymentWhatsAppMessage(
+function paymentPlanLabel(payment: MemberPayment): string {
+  if (payment.plan_name) return payment.plan_name;
+  if (payment.duration_months) {
+    return `${payment.duration_months} Month${payment.duration_months > 1 ? 's' : ''}`;
+  }
+  if (payment.start_date && payment.end_date) {
+    return `${formatDayMonth(payment.start_date)} → ${formatDayMonth(payment.end_date)}`;
+  }
+  if (payment.end_date) return `Valid till ${formatDayMonth(payment.end_date)}`;
+  return 'Membership';
+}
+
+export async function buildPaymentWhatsAppMessage(
   member: MemberLite,
   payment: MemberPayment
-): string {
+): Promise<string> {
+  const templates = await loadWhatsAppTemplates();
   const amount = formatINR(payment.amount_paid);
-  const period =
-    payment.start_date && payment.end_date
-      ? `${formatDayMonth(payment.start_date)} → ${formatDayMonth(payment.end_date)}`
-      : payment.end_date
-        ? `Valid till ${formatDayMonth(payment.end_date)}`
-        : '—';
   const date = payment.payment_date
     ? formatDayMonth(payment.payment_date)
     : formatDayMonth(payment.created_at.slice(0, 10));
-  return `HI-FI FITNESS\nPayment received: ${amount}\nPeriod: ${period}\nDate: ${date}\nReceipt #${payment.receipt_number || '—'}`;
+  return fillWhatsAppTemplate(templates.receipt, {
+    name: member.full_name,
+    amount,
+    plan: paymentPlanLabel(payment),
+    date,
+  });
 }
 
-export function sharePaymentWhatsApp(member: MemberLite, payment: MemberPayment) {
+export async function sharePaymentWhatsApp(member: MemberLite, payment: MemberPayment) {
   const phone = (member.whatsapp || member.phone).replace(/\D/g, '');
   const digits = phone.length === 10 ? `91${phone}` : phone;
-  const msg = encodeURIComponent(buildPaymentWhatsAppMessage(member, payment));
-  Linking.openURL(`https://wa.me/${digits}?text=${msg}`);
+  const msg = encodeURIComponent(await buildPaymentWhatsAppMessage(member, payment));
+  await Linking.openURL(`https://wa.me/${digits}?text=${msg}`);
 }
 
 export function PaymentDetailSheet({ visible, payment, member, onClose, onDelete }: Props) {
@@ -174,7 +187,7 @@ export function PaymentDetailSheet({ visible, payment, member, onClose, onDelete
           </Pressable>
 
           <Pressable
-            onPress={() => sharePaymentWhatsApp(member, payment)}
+            onPress={() => void sharePaymentWhatsApp(member, payment)}
             style={{
               flex: 1,
               flexDirection: 'row',

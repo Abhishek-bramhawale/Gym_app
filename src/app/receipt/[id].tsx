@@ -101,7 +101,7 @@ export default function ReceiptScreen() {
     if (!data) return;
     try {
       await Share.share({
-        message: buildPaymentWhatsAppMessage(data.member, data),
+        message: await buildPaymentWhatsAppMessage(data.member, data),
       });
     } catch {
       // user cancelled
@@ -322,7 +322,7 @@ export default function ReceiptScreen() {
           label="WhatsApp"
           bg={colors.elevated}
           color="#25D366"
-          onPress={() => sharePaymentWhatsApp(data.member, data)}
+          onPress={() => void sharePaymentWhatsApp(data.member, data)}
         />
         <ActionCircle
           icon="person-outline"

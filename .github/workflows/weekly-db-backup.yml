@@ -1,0 +1,109 @@
+# Weekly Postgres dump → private Supabase Storage bucket `db-backups`
+# Schedule: Sunday 03:00 IST = Saturday 21:30 UTC
+name: Weekly DB Backup
+
+on:
+  schedule:
+    # 21:30 UTC Saturday → 03:00 IST Sunday (IST = UTC+5:30)
+    - cron: '30 21 * * 6'
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Install PostgreSQL client
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Dump database with pg_dump
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_DB_URL}" ]; then
+            echo "::error::Secret SUPABASE_DB_URL is not set"
+            exit 1
+          fi
+          # Prefer Supabase "Direct connection" (db.<ref>.supabase.co:5432).
+          # Transaction-mode pooler is not reliable for pg_dump.
+          pg_dump "$SUPABASE_DB_URL" \
+            --no-owner \
+            --no-acl \
+            --format=plain \
+            --file=latest-backup.sql
+          if [ ! -s latest-backup.sql ]; then
+            echo "::error::pg_dump produced an empty file"
+            exit 1
+          fi
+          echo "Dump size: $(wc -c < latest-backup.sql) bytes"
+
+      - name: Upload dump to Supabase Storage (overwrite)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_URL}" ] || [ -z "${SUPABASE_SERVICE_ROLE_KEY}" ]; then
+            echo "::error::Secrets SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required"
+            exit 1
+          fi
+          BASE="${SUPABASE_URL%/}"
+          # x-upsert: true → overwrite existing object instead of 409 Conflict
+          HTTP_CODE=$(curl -sS -o /tmp/upload-response.txt -w "%{http_code}" \
+            -X POST \
+            "${BASE}/storage/v1/object/db-backups/latest-backup.sql" \
+            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Content-Type: application/sql" \
+            -H "x-upsert: true" \
+            --data-binary @latest-backup.sql)
+          echo "Upload HTTP status: ${HTTP_CODE}"
+          if [ -s /tmp/upload-response.txt ]; then
+            cat /tmp/upload-response.txt
+            echo
+          fi
+          case "${HTTP_CODE}" in
+            200|201) echo "Upload succeeded" ;;
+            *)
+              echo "::error::Storage upload failed with HTTP ${HTTP_CODE}"
+              exit 1
+              ;;
+          esac
+
+      - name: Insert backup_completed notification
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          BASE="${SUPABASE_URL%/}"
+          DATE_IST=$(TZ=Asia/Kolkata date '+%d %b %Y')
+          BODY="Weekly database backup finished on ${DATE_IST} (IST). File: latest-backup.sql"
+          HTTP_CODE=$(curl -sS -o /tmp/notif-response.txt -w "%{http_code}" \
+            -X POST \
+            "${BASE}/rest/v1/notifications" \
+            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Content-Type: application/json" \
+            -H "Prefer: return=minimal" \
+            -d "$(jq -nc \
+              --arg title "Weekly backup completed" \
+              --arg body "$BODY" \
+              '{type:"backup_completed",title:$title,body:$body,member_id:null}')")
+          echo "Notification HTTP status: ${HTTP_CODE}"
+          if [ -s /tmp/notif-response.txt ]; then
+            cat /tmp/notif-response.txt
+            echo
+          fi
+          case "${HTTP_CODE}" in
+            200|201) echo "Notification inserted" ;;
+            *)
+              echo "::error::Failed to insert backup_completed notification (HTTP ${HTTP_CODE})"
+              exit 1
+              ;;
+          esac

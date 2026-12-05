@@ -50,6 +50,8 @@ function typeMeta(type: NotificationType): {
       return { icon: 'notifications', color: '#6B7280' };
     case 'birthday':
       return { icon: 'gift', color: '#22C55E' };
+    case 'backup_completed':
+      return { icon: 'cloud-done', color: '#0EA5E9' };
     default:
       return { icon: 'notifications', color: '#6B7280' };
   }

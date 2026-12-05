@@ -1,3 +1,4 @@
+import type { UploadOptions } from '@/lib/cloudinary';
 import { supabase } from '@/lib/supabase';
 import { uploadMemberAvatar } from '@/lib/upload-avatar';
 import type { PlanRow } from '@/types/plans';
@@ -14,6 +15,7 @@ export type CreateMemberInput = {
   photoUri: string | null;
   plan: PlanRow;
   with_trainer: boolean;
+  photoUpload?: UploadOptions;
 };
 
 /** Creates a member with an intended plan reference — no payment row. */
@@ -40,7 +42,7 @@ export async function createMember(input: CreateMemberInput): Promise<string> {
 
   if (input.photoUri) {
     try {
-      const photoUrl = await uploadMemberAvatar(memberId, input.photoUri);
+      const photoUrl = await uploadMemberAvatar(memberId, input.photoUri, input.photoUpload);
       await supabase.from('members').update({ photo_url: photoUrl }).eq('id', memberId);
     } catch (photoError) {
       console.warn('Avatar upload failed', photoError);

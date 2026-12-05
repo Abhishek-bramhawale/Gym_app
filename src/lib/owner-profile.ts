@@ -1,7 +1,9 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
+import type { UploadOptions } from '@/lib/cloudinary';
 import { supabase } from '@/lib/supabase';
+import { uploadStoragePath } from '@/lib/upload-avatar';
 
 const OWNER_NAME_KEY = 'hifi-owner-name-v1';
 const OWNER_PHOTO_KEY = 'hifi-owner-photo-v1';
@@ -75,23 +77,18 @@ export async function saveOwnerName(name: string): Promise<void> {
 }
 
 /** Upload local image URI to storage and persist public URL as owner avatar. */
-export async function saveOwnerPhoto(localUri: string): Promise<string> {
+export async function saveOwnerPhoto(
+  localUri: string,
+  options?: UploadOptions
+): Promise<string> {
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw new Error('Not signed in');
 
   const path = `owner/${user.id}.jpg`;
-  const response = await fetch(localUri);
-  const blob = await response.blob();
-  const { error: upErr } = await supabase.storage
-    .from('member-avatars')
-    .upload(path, blob, { contentType: 'image/jpeg', upsert: true });
-  if (upErr) throw upErr;
-
-  const { data: pub } = supabase.storage.from('member-avatars').getPublicUrl(path);
-  // Cache-bust so Image reloads
-  const url = `${pub.publicUrl}?t=${Date.now()}`;
+  const publicUrl = await uploadStoragePath(path, localUri, options);
+  const url = `${publicUrl}?t=${Date.now()}`;
   await writeLocal(OWNER_PHOTO_KEY, url);
   try {
     await supabase.auth.updateUser({ data: { avatar_url: url } });

@@ -30,7 +30,10 @@ import { PhotosTab } from '@/components/member/photos-tab';
 import { ProfilePhotoViewer } from '@/components/member/profile-photo-viewer';
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { MemberProfileSkeleton } from '@/components/ui/skeleton';
+import { UploadProgressDialog } from '@/components/ui/upload-progress-dialog';
+import { useUploadProgress } from '@/hooks/use-upload-progress';
 import { ageFromDob } from '@/lib/add-days';
+import { UploadAbortedError } from '@/lib/cloudinary';
 import { openCall, openWhatsApp } from '@/lib/contact';
 import { formatINR } from '@/lib/format';
 import { formatDayMonth, todayIST } from '@/lib/ist';
@@ -80,6 +83,7 @@ export default function MemberProfileScreen() {
   const [localPreviewUri, setLocalPreviewUri] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [togglingReminders, setTogglingReminders] = useState(false);
+  const uploadProgress = useUploadProgress();
 
   useEffect(() => {
     if (TABS.includes(tabParam as (typeof TABS)[number])) {
@@ -122,8 +126,9 @@ export default function MemberProfileScreen() {
     if (!id) return;
     setLocalPreviewUri(uri);
     setUploading(true);
+    uploadProgress.begin({ subtitle: 'Uploading profile photo' });
     try {
-      const publicUrl = await uploadMemberAvatar(id, uri);
+      const publicUrl = await uploadMemberAvatar(id, uri, uploadProgress.uploadOptionsFor(0));
       const { error: updErr } = await supabase
         .from('members')
         .update({ photo_url: publicUrl })
@@ -135,9 +140,11 @@ export default function MemberProfileScreen() {
       setLocalPreviewUri(null);
     } catch (e) {
       setLocalPreviewUri(null);
-      showToast(e instanceof Error ? e.message : 'Photo update failed');
+      if (e instanceof UploadAbortedError) showToast('Upload cancelled');
+      else showToast(e instanceof Error ? e.message : 'Photo update failed');
     } finally {
       setUploading(false);
+      uploadProgress.end();
     }
   }
 
@@ -886,6 +893,11 @@ export default function MemberProfileScreen() {
           setCameraOpen(false);
           void uploadAvatar(uri);
         }}
+      />
+
+      <UploadProgressDialog
+        progress={uploadProgress.progress}
+        onCancel={uploadProgress.cancel}
       />
     </SafeAreaView>
   );

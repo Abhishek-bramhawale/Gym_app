@@ -15,6 +15,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SquareCameraModal } from '@/components/add-member/square-camera-modal';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
 import { FormPageSkeleton } from '@/components/ui/skeleton';
+import { UploadProgressDialog } from '@/components/ui/upload-progress-dialog';
+import { useUploadProgress } from '@/hooks/use-upload-progress';
+import { UploadAbortedError } from '@/lib/cloudinary';
 import { pickFromGallery } from '@/lib/image';
 import { loadGymProfile, saveGymProfile } from '@/lib/settings-storage';
 import { useAppTheme } from '@/lib/theme-context';
@@ -31,6 +34,7 @@ export default function EditGymProfileScreen() {
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
+  const uploadProgress = useUploadProgress();
 
   useEffect(() => {
     void (async () => {
@@ -43,15 +47,18 @@ export default function EditGymProfileScreen() {
 
   async function applyLogo(uri: string) {
     setUploadingLogo(true);
+    uploadProgress.begin({ subtitle: 'Uploading gym logo' });
     try {
-      const url = await uploadGymLogo(uri);
+      const url = await uploadGymLogo(uri, uploadProgress.uploadOptionsFor(0));
       await saveGymProfile({ logo_url: url });
       setLogoUrl(url);
       showToast('Logo updated');
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Could not upload logo');
+      if (e instanceof UploadAbortedError) showToast('Upload cancelled');
+      else showToast(e instanceof Error ? e.message : 'Could not upload logo');
     } finally {
       setUploadingLogo(false);
+      uploadProgress.end();
     }
   }
 
@@ -239,10 +246,15 @@ export default function EditGymProfileScreen() {
       <SquareCameraModal
         visible={cameraOpen}
         onClose={() => setCameraOpen(false)}
-        onCapture={(uri) => {
+        onCaptured={(uri) => {
           setCameraOpen(false);
           void applyLogo(uri);
         }}
+      />
+
+      <UploadProgressDialog
+        progress={uploadProgress.progress}
+        onCancel={uploadProgress.cancel}
       />
     </SafeAreaView>
   );

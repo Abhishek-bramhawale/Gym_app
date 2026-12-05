@@ -17,6 +17,7 @@ import {
   buildPaymentWhatsAppMessage,
   sharePaymentWhatsApp,
 } from '@/components/member/payment-detail-sheet';
+import { MemberAvatar } from '@/components/members/member-avatar';
 import { DetailCardSkeleton } from '@/components/ui/skeleton';
 import { formatINR } from '@/lib/format';
 import { formatDayMonth } from '@/lib/ist';
@@ -27,6 +28,8 @@ import {
 import { loadGymProfile } from '@/lib/settings-storage';
 import { useAppTheme } from '@/lib/theme-context';
 import { useUiStore } from '@/store/ui-store';
+
+const GYM_LOGO = require('@/assets/images/logo.png');
 
 function periodLabel(durationMonths: number | null, planName: string | null) {
   if (planName) return planName;
@@ -162,6 +165,23 @@ export default function ReceiptScreen() {
           Receipt
         </Text>
         <Pressable
+          onPress={() =>
+            router.push(
+              `/add-payment?paymentId=${data.id}&memberId=${data.member.id}` as `/add-payment?paymentId=${string}&memberId=${string}`
+            )
+          }
+          style={{
+            height: 40,
+            width: 40,
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderRadius: 12,
+            backgroundColor: colors.elevated,
+          }}
+        >
+          <Ionicons name="create-outline" size={20} color={colors.text} />
+        </Pressable>
+        <Pressable
           onPress={confirmDelete}
           disabled={remove.isPending}
           style={{
@@ -191,26 +211,11 @@ export default function ReceiptScreen() {
         >
           {/* Header */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
-            {logoUrl ? (
-              <Image
-                source={{ uri: logoUrl }}
-                style={{ width: 44, height: 44, borderRadius: 22 }}
-                contentFit="cover"
-              />
-            ) : (
-              <View
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 22,
-                  backgroundColor: colors.primary,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text style={{ fontFamily: 'Poppins_700Bold', color: '#FFF', fontSize: 14 }}>HF</Text>
-              </View>
-            )}
+            <Image
+              source={logoUrl ? { uri: logoUrl } : GYM_LOGO}
+              style={{ width: 44, height: 44, borderRadius: 22 }}
+              contentFit="cover"
+            />
             <View style={{ flex: 1 }}>
               <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 16, color: '#1A1A1A' }}>
                 {gymName}
@@ -242,8 +247,27 @@ export default function ReceiptScreen() {
 
           {/* Body */}
           <View style={{ padding: 16, gap: 10 }}>
-            <InfoRow label="Member" value={data.member.full_name} />
-            <InfoRow label="Phone" value={formatPhone(data.member.phone)} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 }}>
+              <MemberAvatar
+                name={data.member.full_name}
+                uri={data.member.photo_url}
+                size={48}
+              />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text
+                  style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 15, color: '#1A1A1A' }}
+                  numberOfLines={1}
+                >
+                  {data.member.full_name}
+                </Text>
+                <Text style={{ fontFamily: 'Poppins_400Regular', fontSize: 12, color: '#6B7280' }}>
+                  {formatPhone(data.member.phone)}
+                </Text>
+              </View>
+            </View>
+
+            <View style={{ height: 1, backgroundColor: '#E5E7EB', marginVertical: 2 }} />
+
             <InfoRow
               label="Period"
               value={periodLabel(data.duration_months, data.plan_name)}
@@ -325,12 +349,14 @@ export default function ReceiptScreen() {
           onPress={() => void sharePaymentWhatsApp(data.member, data)}
         />
         <ActionCircle
-          icon="person-outline"
-          label="Profile"
+          icon="create-outline"
+          label="Edit"
           bg={colors.elevated}
           color={colors.text}
           onPress={() =>
-            router.push(`/member/${data.member.id}` as `/member/${string}`)
+            router.push(
+              `/add-payment?paymentId=${data.id}&memberId=${data.member.id}` as `/add-payment?paymentId=${string}&memberId=${string}`
+            )
           }
         />
         <ActionCircle

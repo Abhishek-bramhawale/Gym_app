@@ -71,8 +71,15 @@ export function MemberCard({ member }: Props) {
   }, [phone, reset]);
 
   const openProfile = useCallback(() => {
-    router.push(`/member/${member.id}` as `/member/${string}`);
-  }, [member.id, router]);
+    const openPayments =
+      member.status === 'expiring' || member.status === 'expired';
+    router.push({
+      pathname: '/member/[id]',
+      params: openPayments
+        ? { id: member.id, tab: 'Payments' }
+        : { id: member.id },
+    });
+  }, [member.id, member.status, router]);
 
   const pan = Gesture.Pan()
     .activeOffsetX([-12, 12])

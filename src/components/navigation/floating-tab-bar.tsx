@@ -128,6 +128,9 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
             shadowOffset: { width: 0, height: 4 },
           }}
           onPress={() => {
+            if (Platform.OS !== 'web') {
+              void Haptics.selectionAsync();
+            }
             if (quickOpen) closeQuick();
             else openQuick();
           }}

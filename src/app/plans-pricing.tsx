@@ -14,6 +14,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DraggableBottomSheet } from '@/components/ui/draggable-bottom-sheet';
+import { FieldLabel } from '@/components/ui/field-label';
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { ListSkeleton } from '@/components/ui/skeleton';
 import { formatINR } from '@/lib/format';
@@ -380,7 +381,13 @@ export default function PlansPricingScreen() {
           {editing ? 'Edit plan' : 'New plan'}
         </Text>
 
-        <FieldLabel colors={colors} label="Name" />
+        <FieldLabel
+          required
+          color={colors.muted}
+          style={{ marginBottom: 6, marginTop: 4, fontFamily: 'Poppins_500Medium', fontSize: 12 }}
+        >
+          Name
+        </FieldLabel>
         <TextInput
           value={form.name}
           onChangeText={(name) => setForm((f) => ({ ...f, name }))}
@@ -389,7 +396,13 @@ export default function PlansPricingScreen() {
           style={inputStyle(colors)}
         />
 
-        <FieldLabel colors={colors} label="Duration (months)" />
+        <FieldLabel
+          required
+          color={colors.muted}
+          style={{ marginBottom: 6, marginTop: 4, fontFamily: 'Poppins_500Medium', fontSize: 12 }}
+        >
+          Duration (months)
+        </FieldLabel>
         <TextInput
           value={form.duration_months}
           onChangeText={(duration_months) => setForm((f) => ({ ...f, duration_months }))}
@@ -401,7 +414,13 @@ export default function PlansPricingScreen() {
 
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ flex: 1 }}>
-            <FieldLabel colors={colors} label="Without trainer" />
+            <FieldLabel
+              required
+              color={colors.muted}
+              style={{ marginBottom: 6, marginTop: 4, fontFamily: 'Poppins_500Medium', fontSize: 12 }}
+            >
+              Without trainer
+            </FieldLabel>
             <TextInput
               value={form.price_without_trainer}
               onChangeText={(price_without_trainer) =>
@@ -414,7 +433,13 @@ export default function PlansPricingScreen() {
             />
           </View>
           <View style={{ flex: 1 }}>
-            <FieldLabel colors={colors} label="With trainer" />
+            <FieldLabel
+              required
+              color={colors.muted}
+              style={{ marginBottom: 6, marginTop: 4, fontFamily: 'Poppins_500Medium', fontSize: 12 }}
+            >
+              With trainer
+            </FieldLabel>
             <TextInput
               value={form.price_with_trainer}
               onChangeText={(price_with_trainer) =>
@@ -429,28 +454,6 @@ export default function PlansPricingScreen() {
         </View>
       </DraggableBottomSheet>
     </SafeAreaView>
-  );
-}
-
-function FieldLabel({
-  colors,
-  label,
-}: {
-  colors: { muted: string };
-  label: string;
-}) {
-  return (
-    <Text
-      style={{
-        fontFamily: 'Poppins_500Medium',
-        fontSize: 12,
-        color: colors.muted,
-        marginBottom: 6,
-        marginTop: 4,
-      }}
-    >
-      {label}
-    </Text>
   );
 }
 

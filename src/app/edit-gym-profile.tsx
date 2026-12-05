@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SquareCameraModal } from '@/components/add-member/square-camera-modal';
+import { FieldLabel } from '@/components/ui/field-label';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
 import { FormPageSkeleton } from '@/components/ui/skeleton';
 import { UploadProgressDialog } from '@/components/ui/upload-progress-dialog';
@@ -195,16 +196,13 @@ export default function EditGymProfileScreen() {
             </Pressable>
           </View>
 
-          <Text
-            style={{
-              fontFamily: 'Poppins_500Medium',
-              fontSize: 13,
-              color: colors.muted,
-              marginBottom: 8,
-            }}
+          <FieldLabel
+            required
+            color={colors.muted}
+            style={{ marginBottom: 8, fontFamily: 'Poppins_500Medium', fontSize: 13 }}
           >
             Gym name
-          </Text>
+          </FieldLabel>
           <TextInput
             value={name}
             onChangeText={setName}

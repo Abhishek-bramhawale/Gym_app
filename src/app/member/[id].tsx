@@ -382,51 +382,6 @@ export default function MemberProfileScreen() {
                 }}
               >
                 <MenuItem
-                  icon="create-outline"
-                  label="Edit member"
-                  colors={colors}
-                  onPress={() => {
-                    setMenuOpen(false);
-                    router.push(`/edit-member?id=${id}` as `/edit-member?id=${string}`);
-                  }}
-                />
-                <MenuItem
-                  icon="card-outline"
-                  label="Add payment"
-                  colors={colors}
-                  onPress={() => {
-                    setMenuOpen(false);
-                    router.push({ pathname: '/add-payment', params: { memberId: id } });
-                  }}
-                />
-                <MenuItem
-                  icon="call-outline"
-                  label="Call"
-                  colors={colors}
-                  onPress={() => {
-                    setMenuOpen(false);
-                    if (!data?.phone) {
-                      showToast('No phone number');
-                      return;
-                    }
-                    void openCall(data.phone);
-                  }}
-                />
-                <MenuItem
-                  icon="logo-whatsapp"
-                  label="WhatsApp"
-                  colors={colors}
-                  onPress={() => {
-                    setMenuOpen(false);
-                    const phone = data?.whatsapp || data?.phone;
-                    if (!phone) {
-                      showToast('No WhatsApp number');
-                      return;
-                    }
-                    void openWhatsApp(phone);
-                  }}
-                />
-                <MenuItem
                   icon={data?.reminders_paused ? 'notifications-outline' : 'notifications-off-outline'}
                   label={data?.reminders_paused ? 'Resume reminders' : 'Pause reminders'}
                   colors={colors}

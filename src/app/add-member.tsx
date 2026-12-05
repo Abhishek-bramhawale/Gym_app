@@ -7,15 +7,15 @@ import { useNavigation, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
-  ActivityIndicator,
-  Alert,
-  BackHandler,
-  Platform,
-  Switch,
-  Text,
-  TextInput,
-  View,
-  Pressable,
+    ActivityIndicator,
+    Alert,
+    BackHandler,
+    Platform,
+    Pressable,
+    Switch,
+    Text,
+    TextInput,
+    View,
 } from 'react-native';
 
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
@@ -25,8 +25,8 @@ import { z } from 'zod';
 import { SquareCameraModal } from '@/components/add-member/square-camera-modal';
 import { StepIndicator } from '@/components/add-member/step-indicator';
 import { ProfilePhotoViewer } from '@/components/member/profile-photo-viewer';
-import { formatDayMonth, todayIST } from '@/lib/ist';
 import { pickFromGallery } from '@/lib/image';
+import { formatDayMonth, todayIST } from '@/lib/ist';
 import { createMember } from '@/lib/queries/create-member';
 import { fetchActivePlans } from '@/lib/queries/plans';
 import { useAppTheme } from '@/lib/theme-context';
@@ -289,7 +289,13 @@ export default function AddMemberScreen() {
   }
 
   const inputBg = 'rounded-2xl bg-app-chip px-4 py-3.5 dark:bg-dark-elevated';
-  const labelClass = 'mb-2 text-sm text-app-muted dark:text-dark-muted';
+  const labelStyle = {
+    marginBottom: 8,
+    fontFamily: 'Poppins_600SemiBold' as const,
+    fontSize: 13,
+    letterSpacing: 0.2,
+    color: colors.text,
+  };
 
   return (
     <SafeAreaView className="flex-1 bg-app-bg dark:bg-dark-bg">
@@ -450,9 +456,7 @@ export default function AddMemberScreen() {
               </Pressable>
             </View>
 
-            <Text className={labelClass} style={{ fontFamily: 'Poppins_500Medium' }}>
-              Full Name
-            </Text>
+            <Text style={labelStyle}>Full Name</Text>
             <Controller
               control={form.control}
               name="full_name"
@@ -475,9 +479,7 @@ export default function AddMemberScreen() {
               <View className="mb-3" />
             )}
 
-            <Text className={labelClass} style={{ fontFamily: 'Poppins_500Medium' }}>
-              Phone Number
-            </Text>
+            <Text style={labelStyle}>Phone Number</Text>
             <Controller
               control={form.control}
               name="phone"
@@ -503,9 +505,7 @@ export default function AddMemberScreen() {
             )}
 
             <View className="mb-2 flex-row items-center justify-between">
-              <Text className="text-sm text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_500Medium' }}>
-                WhatsApp
-              </Text>
+              <Text style={{ ...labelStyle, marginBottom: 0 }}>WhatsApp</Text>
               <Pressable
                 className="flex-row items-center gap-2"
                 onPress={() => {
@@ -545,9 +545,7 @@ export default function AddMemberScreen() {
               )}
             />
 
-            <Text className={labelClass} style={{ fontFamily: 'Poppins_500Medium' }}>
-              Gender
-            </Text>
+            <Text style={labelStyle}>Gender</Text>
             <View className="mb-4 flex-row gap-2">
               {(['Male', 'Female', 'Other'] as const).map((g) => {
                 const selected = form.watch('gender') === g;
@@ -571,9 +569,7 @@ export default function AddMemberScreen() {
               })}
             </View>
 
-            <Text className={labelClass} style={{ fontFamily: 'Poppins_500Medium' }}>
-              Joining date
-            </Text>
+            <Text style={labelStyle}>Joining date</Text>
             <Pressable
               className={`${inputBg} mb-4 flex-row items-center justify-between`}
               onPress={() => setShowDatePicker(true)}
@@ -597,9 +593,7 @@ export default function AddMemberScreen() {
               />
             ) : null}
 
-            <Text className={labelClass} style={{ fontFamily: 'Poppins_500Medium' }}>
-              Batch
-            </Text>
+            <Text style={labelStyle}>Batch</Text>
             <View className="mb-4 flex-row gap-2">
               {(['Morning', 'Evening'] as const).map((b) => {
                 const selected = form.watch('batch') === b;
@@ -639,9 +633,7 @@ export default function AddMemberScreen() {
 
             {moreOpen ? (
               <View className="mb-2">
-                <Text className={labelClass} style={{ fontFamily: 'Poppins_500Medium' }}>
-                  Date of birth
-                </Text>
+                <Text style={labelStyle}>Date of birth</Text>
                 <Pressable
                   className={`${inputBg} mb-3 flex-row items-center justify-between`}
                   onPress={() => setShowDobPicker(true)}
@@ -667,9 +659,7 @@ export default function AddMemberScreen() {
                   />
                 ) : null}
 
-                <Text className={labelClass} style={{ fontFamily: 'Poppins_500Medium' }}>
-                  Address
-                </Text>
+                <Text style={labelStyle}>Address</Text>
                 <Controller
                   control={form.control}
                   name="address"

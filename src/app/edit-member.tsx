@@ -570,7 +570,7 @@ export default function EditMemberScreen() {
               </Pressable>
             </View>
 
-            <FieldLabel color={colors.muted}>Full Name</FieldLabel>
+            <FieldLabel color={colors.text}>Full Name</FieldLabel>
             <Controller
               control={form.control}
               name="full_name"
@@ -598,7 +598,7 @@ export default function EditMemberScreen() {
               <View style={{ marginBottom: 12 }} />
             )}
 
-            <FieldLabel color={colors.muted}>Phone Number</FieldLabel>
+            <FieldLabel color={colors.text}>Phone Number</FieldLabel>
             <Controller
               control={form.control}
               name="phone"
@@ -636,7 +636,14 @@ export default function EditMemberScreen() {
                 justifyContent: 'space-between',
               }}
             >
-              <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 13, color: colors.muted }}>
+              <Text
+                style={{
+                  fontFamily: 'Poppins_600SemiBold',
+                  fontSize: 13,
+                  letterSpacing: 0.2,
+                  color: colors.text,
+                }}
+              >
                 WhatsApp
               </Text>
               <Pressable
@@ -690,7 +697,7 @@ export default function EditMemberScreen() {
               )}
             />
 
-            <FieldLabel color={colors.muted}>Gender</FieldLabel>
+            <FieldLabel color={colors.text}>Gender</FieldLabel>
             <View style={{ marginBottom: 16, flexDirection: 'row', gap: 8 }}>
               {(['Male', 'Female', 'Other'] as const).map((g) => {
                 const selected = form.watch('gender') === g;
@@ -719,7 +726,7 @@ export default function EditMemberScreen() {
               })}
             </View>
 
-            <FieldLabel color={colors.muted}>Joining date</FieldLabel>
+            <FieldLabel color={colors.text}>Joining date</FieldLabel>
             <Pressable
               style={{
                 ...fieldBg,
@@ -747,7 +754,7 @@ export default function EditMemberScreen() {
               />
             ) : null}
 
-            <FieldLabel color={colors.muted}>Batch</FieldLabel>
+            <FieldLabel color={colors.text}>Batch</FieldLabel>
             <View style={{ marginBottom: 16, flexDirection: 'row', gap: 8 }}>
               {(['Morning', 'Evening'] as const).map((b) => {
                 const selected = form.watch('batch') === b;
@@ -801,7 +808,7 @@ export default function EditMemberScreen() {
 
             {moreOpen ? (
               <View style={{ marginBottom: 8 }}>
-                <FieldLabel color={colors.muted}>Date of birth</FieldLabel>
+                <FieldLabel color={colors.text}>Date of birth</FieldLabel>
                 <Pressable
                   style={{
                     ...fieldBg,
@@ -833,7 +840,7 @@ export default function EditMemberScreen() {
                   />
                 ) : null}
 
-                <FieldLabel color={colors.muted}>Address</FieldLabel>
+                <FieldLabel color={colors.text}>Address</FieldLabel>
                 <Controller
                   control={form.control}
                   name="address"
@@ -1069,7 +1076,7 @@ export default function EditMemberScreen() {
               </View>
             </View>
 
-            <FieldLabel color={colors.muted}>Amount paid</FieldLabel>
+            <FieldLabel color={colors.text}>Amount paid</FieldLabel>
             <TextInput
               style={{
                 ...fieldBg,
@@ -1141,8 +1148,9 @@ function FieldLabel({ children, color }: { children: string; color: string }) {
     <Text
       style={{
         marginBottom: 8,
-        fontFamily: 'Poppins_500Medium',
+        fontFamily: 'Poppins_600SemiBold',
         fontSize: 13,
+        letterSpacing: 0.2,
         color,
       }}
     >

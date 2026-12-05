@@ -38,3 +38,23 @@ export async function uploadMemberAvatar(memberId: string, photoUri: string): Pr
   const { data } = supabase.storage.from('member-avatars').getPublicUrl(path);
   return data.publicUrl;
 }
+
+const GYM_LOGO_PATH = 'gym/logo.jpg';
+
+/** Upload gym logo to Supabase Storage and return a cache-busted public URL. */
+export async function uploadGymLogo(photoUri: string): Promise<string> {
+  const body = await readLocalImageBytes(photoUri);
+
+  const { error } = await supabase.storage
+    .from('member-avatars')
+    .upload(GYM_LOGO_PATH, body, { contentType: 'image/jpeg', upsert: true });
+
+  if (error) throw error;
+
+  const { data } = supabase.storage.from('member-avatars').getPublicUrl(GYM_LOGO_PATH);
+  return `${data.publicUrl}?t=${Date.now()}`;
+}
+
+export async function removeGymLogoFromStorage(): Promise<void> {
+  await supabase.storage.from('member-avatars').remove([GYM_LOGO_PATH]);
+}

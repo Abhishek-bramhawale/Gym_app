@@ -6,7 +6,8 @@ export type NotificationType =
   | 'expiring_7d'
   | 'expired'
   | 'due_payment'
-  | 'birthday';
+  | 'birthday'
+  | 'backup_completed';
 
 export type AppNotification = {
   id: string;

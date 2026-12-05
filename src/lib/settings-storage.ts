@@ -14,6 +14,7 @@ export type NotificationPrefs = {
   /** @deprecated Kept for stored JSON compat; not shown in UI and always treated as off. */
   payment_due: boolean;
   member_birthday: boolean;
+  /** @deprecated Kept for stored JSON compat; not shown in UI and always treated as off. */
   new_member: boolean;
 };
 
@@ -83,6 +84,8 @@ function normalizeNotificationPrefs(raw: unknown): NotificationPrefs {
     ...parsed,
     // Due tracking removed from the product — never surface due alerts.
     payment_due: false,
+    // New-member alerts never implemented — keep off.
+    new_member: false,
   };
 }
 
@@ -115,7 +118,7 @@ export async function loadNotificationPrefs(): Promise<NotificationPrefs> {
 }
 
 export async function saveNotificationPrefs(prefs: NotificationPrefs): Promise<void> {
-  const next = { ...prefs, payment_due: false };
+  const next = { ...prefs, payment_due: false, new_member: false };
   await writeLocal(NOTIF_KEY, JSON.stringify(next));
   try {
     const { data: row } = await supabase.from('gym_settings').select('id').limit(1).maybeSingle();
@@ -196,4 +199,28 @@ export async function loadGymProfile(): Promise<{ gym_name: string; logo_url: st
     // ignore
   }
   return { gym_name: 'HI-FI FITNESS', logo_url: null };
+}
+
+/** Upsert gym name and/or logo_url on the single gym_settings row. */
+export async function saveGymProfile(input: {
+  gym_name?: string;
+  logo_url?: string | null;
+}): Promise<void> {
+  const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (input.gym_name !== undefined) patch.gym_name = input.gym_name.trim() || 'HI-FI FITNESS';
+  if (input.logo_url !== undefined) patch.logo_url = input.logo_url;
+
+  const { data: row } = await supabase.from('gym_settings').select('id').limit(1).maybeSingle();
+  if (row?.id) {
+    const { error } = await supabase.from('gym_settings').update(patch).eq('id', row.id);
+    if (error) throw error;
+    return;
+  }
+
+  const { error } = await supabase.from('gym_settings').insert({
+    gym_name:
+      typeof input.gym_name === 'string' ? input.gym_name.trim() || 'HI-FI FITNESS' : 'HI-FI FITNESS',
+    logo_url: input.logo_url ?? null,
+  });
+  if (error) throw error;
 }

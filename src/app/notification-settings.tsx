@@ -49,12 +49,6 @@ const ROWS: {
     title: 'Member birthday',
     description: 'Wish members on their birthday',
   },
-  {
-    key: 'new_member',
-    icon: 'person-add-outline',
-    title: 'New member joined',
-    description: 'Confirmation when a member is added',
-  },
 ];
 
 export default function NotificationSettingsScreen() {

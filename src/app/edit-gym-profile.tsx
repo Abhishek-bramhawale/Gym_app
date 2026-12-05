@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   Text,
   TextInput,
@@ -11,10 +12,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { SquareCameraModal } from '@/components/add-member/square-camera-modal';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
-import { loadGymProfile } from '@/lib/settings-storage';
-import { supabase } from '@/lib/supabase';
+import { pickFromGallery } from '@/lib/image';
+import { loadGymProfile, saveGymProfile } from '@/lib/settings-storage';
 import { useAppTheme } from '@/lib/theme-context';
+import { removeGymLogoFromStorage, uploadGymLogo } from '@/lib/upload-avatar';
 import { useUiStore } from '@/store/ui-store';
 
 export default function EditGymProfileScreen() {
@@ -23,20 +26,72 @@ export default function EditGymProfileScreen() {
   const showToast = useUiStore((s) => s.showToast);
   const [name, setName] = useState('HI-FI FITNESS');
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
-  const [rowId, setRowId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
 
   useEffect(() => {
     void (async () => {
       const profile = await loadGymProfile();
       setName(profile.gym_name);
       setLogoUrl(profile.logo_url);
-      const { data } = await supabase.from('gym_settings').select('id').limit(1).maybeSingle();
-      setRowId(data?.id ?? null);
       setLoading(false);
     })();
   }, []);
+
+  async function applyLogo(uri: string) {
+    setUploadingLogo(true);
+    try {
+      const url = await uploadGymLogo(uri);
+      await saveGymProfile({ logo_url: url });
+      setLogoUrl(url);
+      showToast('Logo updated');
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not upload logo');
+    } finally {
+      setUploadingLogo(false);
+    }
+  }
+
+  function onEditLogo() {
+    Alert.alert('Gym logo', 'Choose a source', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Camera', onPress: () => setCameraOpen(true) },
+      {
+        text: 'Gallery',
+        onPress: () => {
+          void (async () => {
+            const uri = await pickFromGallery();
+            if (uri) await applyLogo(uri);
+          })();
+        },
+      },
+      ...(logoUrl
+        ? [
+            {
+              text: 'Remove',
+              style: 'destructive' as const,
+              onPress: () => {
+                void (async () => {
+                  setUploadingLogo(true);
+                  try {
+                    await removeGymLogoFromStorage();
+                    await saveGymProfile({ logo_url: null });
+                    setLogoUrl(null);
+                    showToast('Logo removed');
+                  } catch (e) {
+                    showToast(e instanceof Error ? e.message : 'Could not remove logo');
+                  } finally {
+                    setUploadingLogo(false);
+                  }
+                })();
+              },
+            },
+          ]
+        : []),
+    ]);
+  }
 
   async function onSave() {
     const trimmed = name.trim();
@@ -46,16 +101,7 @@ export default function EditGymProfileScreen() {
     }
     setSaving(true);
     try {
-      if (rowId) {
-        const { error } = await supabase
-          .from('gym_settings')
-          .update({ gym_name: trimmed, updated_at: new Date().toISOString() })
-          .eq('id', rowId);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.from('gym_settings').insert({ gym_name: trimmed });
-        if (error) throw error;
-      }
+      await saveGymProfile({ gym_name: trimmed, logo_url: logoUrl });
       showToast('Gym profile updated');
       router.back();
     } catch (e) {
@@ -101,21 +147,46 @@ export default function EditGymProfileScreen() {
       ) : (
         <KeyboardAwareScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40 }}>
           <View style={{ alignItems: 'center', marginVertical: 20 }}>
-            <Image
-              source={logoUrl ? { uri: logoUrl } : require('@/assets/images/logo.png')}
-              style={{ width: 96, height: 96, borderRadius: 24 }}
-              contentFit="cover"
-            />
-            <Text
-              style={{
-                marginTop: 10,
-                fontFamily: 'Poppins_400Regular',
-                fontSize: 12,
-                color: colors.muted,
-              }}
-            >
-              Logo upload coming soon
-            </Text>
+            <Pressable onPress={onEditLogo} disabled={uploadingLogo} style={{ alignItems: 'center' }}>
+              <View>
+                <Image
+                  source={logoUrl ? { uri: logoUrl } : require('@/assets/images/logo.png')}
+                  style={{ width: 96, height: 96, borderRadius: 24 }}
+                  contentFit="cover"
+                />
+                <View
+                  style={{
+                    position: 'absolute',
+                    right: -4,
+                    bottom: -4,
+                    height: 32,
+                    width: 32,
+                    borderRadius: 16,
+                    backgroundColor: colors.primary,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderWidth: 2,
+                    borderColor: colors.bg,
+                  }}
+                >
+                  {uploadingLogo ? (
+                    <ActivityIndicator color="#FFF" size="small" />
+                  ) : (
+                    <Ionicons name="camera" size={16} color="#FFF" />
+                  )}
+                </View>
+              </View>
+              <Text
+                style={{
+                  marginTop: 12,
+                  fontFamily: 'Poppins_500Medium',
+                  fontSize: 13,
+                  color: colors.primary,
+                }}
+              >
+                {uploadingLogo ? 'Uploading…' : 'Change logo'}
+              </Text>
+            </Pressable>
           </View>
 
           <Text
@@ -146,13 +217,13 @@ export default function EditGymProfileScreen() {
 
           <Pressable
             onPress={() => void onSave()}
-            disabled={saving}
+            disabled={saving || uploadingLogo}
             style={{
               borderRadius: 999,
               backgroundColor: colors.primary,
               paddingVertical: 14,
               alignItems: 'center',
-              opacity: saving ? 0.7 : 1,
+              opacity: saving || uploadingLogo ? 0.7 : 1,
             }}
           >
             {saving ? (
@@ -165,6 +236,15 @@ export default function EditGymProfileScreen() {
           </Pressable>
         </KeyboardAwareScrollView>
       )}
+
+      <SquareCameraModal
+        visible={cameraOpen}
+        onClose={() => setCameraOpen(false)}
+        onCapture={(uri) => {
+          setCameraOpen(false);
+          void applyLogo(uri);
+        }}
+      />
     </SafeAreaView>
   );
 }

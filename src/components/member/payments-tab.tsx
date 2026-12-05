@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, Text, View, Pressable } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Text, View } from 'react-native';
 
 import { PaymentDetailSheet } from '@/components/member/payment-detail-sheet';
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
@@ -44,11 +44,6 @@ export function PaymentsTab({ member }: Props) {
     queryFn: () => fetchMemberPayments(member.id),
   });
 
-  const totalPaid = useMemo(
-    () => payments.reduce((s, p) => s + p.amount_paid, 0),
-    [payments]
-  );
-
   const remove = useMutation({
     mutationFn: deletePayment,
     onSuccess: async () => {
@@ -71,18 +66,6 @@ export function PaymentsTab({ member }: Props) {
         <ActivityIndicator color={colors.primary} />
       ) : (
         <>
-          <View className="mb-4 rounded-3xl bg-white p-4 dark:bg-dark-card">
-            <Text className="text-xs text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_400Regular' }}>
-              Total paid
-            </Text>
-            <Text
-              className="mt-1 text-2xl text-app-text dark:text-white"
-              style={{ fontFamily: 'Poppins_700Bold' }}
-            >
-              {formatINR(totalPaid)}
-            </Text>
-          </View>
-
           <View className="mb-3 flex-row items-center justify-between">
             <Text className="text-base text-app-text dark:text-white" style={{ fontFamily: 'Poppins_700Bold' }}>
               Payment History
@@ -158,18 +141,28 @@ export function PaymentsTab({ member }: Props) {
             </View>
           )}
 
-          <Pressable
-            className="mt-2 flex-row items-center justify-center gap-2 self-center rounded-full px-5 py-3"
-            style={{ backgroundColor: colors.primary }}
+          <PressableHighlight
+            radius={999}
             onPress={() =>
               router.push(`/add-payment?memberId=${member.id}` as `/add-payment?memberId=${string}`)
             }
+            style={{
+              marginTop: 8,
+              alignSelf: 'center',
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              backgroundColor: colors.primary,
+              paddingHorizontal: 20,
+              paddingVertical: 12,
+            }}
           >
             <Ionicons name="add" size={18} color="#FFF" />
-            <Text className="text-sm text-white" style={{ fontFamily: 'Poppins_600SemiBold' }}>
+            <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 14, color: '#FFFFFF' }}>
               Add Payment
             </Text>
-          </Pressable>
+          </PressableHighlight>
         </>
       )}
 

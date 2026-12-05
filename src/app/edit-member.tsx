@@ -346,25 +346,27 @@ export default function EditMemberScreen() {
         >
           Edit Member
         </Text>
-        <Pressable
-          onPress={() => void onSave()}
-          disabled={saving}
-          style={{
-            borderRadius: 999,
-            backgroundColor: colors.primary,
-            paddingHorizontal: 16,
-            paddingVertical: 8,
-            opacity: saving ? 0.7 : 1,
-          }}
-        >
-          {saving ? (
-            <ActivityIndicator color="#FFF" size="small" />
-          ) : (
-            <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 13, color: '#FFF' }}>
-              Save
-            </Text>
-          )}
-        </Pressable>
+        {step !== 2 ? (
+          <Pressable
+            onPress={() => void onSave()}
+            disabled={saving}
+            style={{
+              borderRadius: 999,
+              backgroundColor: colors.primary,
+              paddingHorizontal: 16,
+              paddingVertical: 8,
+              opacity: saving ? 0.7 : 1,
+            }}
+          >
+            {saving ? (
+              <ActivityIndicator color="#FFF" size="small" />
+            ) : (
+              <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 13, color: '#FFF' }}>
+                Save
+              </Text>
+            )}
+          </Pressable>
+        ) : null}
       </View>
 
       <KeyboardAwareScrollView

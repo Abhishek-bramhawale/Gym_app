@@ -329,11 +329,11 @@ export default function PaymentsScreen() {
                 {data.length === 0 ? 'No payments yet' : 'No payments match your filters'}
               </Text>
               {data.length === 0 ? (
-                <Pressable
+                <PressableHighlight
                   onPress={() => router.push('/add-payment')}
+                  radius={999}
                   style={{
                     marginTop: 16,
-                    borderRadius: 999,
                     backgroundColor: colors.primary,
                     paddingHorizontal: 20,
                     paddingVertical: 12,
@@ -342,7 +342,7 @@ export default function PaymentsScreen() {
                   <Text style={{ fontFamily: 'Poppins_600SemiBold', color: '#FFFFFF' }}>
                     Add Payment
                   </Text>
-                </Pressable>
+                </PressableHighlight>
               ) : (
                 <Pressable
                   onPress={() => {

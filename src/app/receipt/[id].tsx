@@ -164,37 +164,6 @@ export default function ReceiptScreen() {
         <Text style={{ flex: 1, fontFamily: 'Poppins_700Bold', fontSize: 22, color: colors.text }}>
           Receipt
         </Text>
-        <Pressable
-          onPress={() =>
-            router.push(
-              `/add-payment?paymentId=${data.id}&memberId=${data.member.id}` as `/add-payment?paymentId=${string}&memberId=${string}`
-            )
-          }
-          style={{
-            height: 40,
-            width: 40,
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderRadius: 12,
-            backgroundColor: colors.elevated,
-          }}
-        >
-          <Ionicons name="create-outline" size={20} color={colors.text} />
-        </Pressable>
-        <Pressable
-          onPress={confirmDelete}
-          disabled={remove.isPending}
-          style={{
-            height: 40,
-            width: 40,
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderRadius: 12,
-            backgroundColor: colors.elevated,
-          }}
-        >
-          <Ionicons name="trash-outline" size={20} color={colors.primary} />
-        </Pressable>
       </View>
 
       <ScrollView
@@ -247,7 +216,12 @@ export default function ReceiptScreen() {
 
           {/* Body */}
           <View style={{ padding: 16, gap: 10 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 }}>
+            <Pressable
+              onPress={() =>
+                router.push(`/member/${data.member.id}` as `/member/${string}`)
+              }
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 }}
+            >
               <MemberAvatar
                 name={data.member.full_name}
                 uri={data.member.photo_url}
@@ -264,7 +238,7 @@ export default function ReceiptScreen() {
                   {formatPhone(data.member.phone)}
                 </Text>
               </View>
-            </View>
+            </Pressable>
 
             <View style={{ height: 1, backgroundColor: '#E5E7EB', marginVertical: 2 }} />
 
@@ -345,7 +319,7 @@ export default function ReceiptScreen() {
           icon="logo-whatsapp"
           label="WhatsApp"
           bg={colors.elevated}
-          color="#25D366"
+          color={colors.text}
           onPress={() => void sharePaymentWhatsApp(data.member, data)}
         />
         <ActionCircle
@@ -432,7 +406,7 @@ function ActionCircle({
           marginTop: 8,
           fontFamily: 'Poppins_500Medium',
           fontSize: 12,
-          color: color === '#FFFFFF' ? '#25D366' : color,
+          color,
         }}
       >
         {label}

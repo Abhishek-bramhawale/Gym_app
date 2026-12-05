@@ -3,8 +3,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
+import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { ensureNotificationsRealtime } from '@/lib/notifications-realtime';
 import { loadOwnerProfile } from '@/lib/owner-profile';
 import { fetchUnreadCount, notificationKeys } from '@/lib/queries/notifications';
@@ -59,34 +60,49 @@ export function AppHeader() {
       </View>
 
       <View className="flex-row items-center gap-2.5">
-        <Pressable
+        <PressableHighlight
           onPress={toggleTheme}
           accessibilityRole="button"
           accessibilityLabel={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-          className="h-10 w-10 items-center justify-center rounded-full"
-          style={{ backgroundColor: colors.elevated }}
+          radius={20}
+          style={{
+            height: 40,
+            width: 40,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: colors.elevated,
+          }}
         >
           <Ionicons
             name={isDark ? 'sunny-outline' : 'moon-outline'}
             size={20}
             color={colors.text}
           />
-        </Pressable>
+        </PressableHighlight>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'
-          }
-          className="relative h-10 w-10 items-center justify-center rounded-full"
-          style={{ backgroundColor: colors.elevated }}
-          onPress={() => router.push('/notifications')}
-        >
-          <Ionicons name="notifications-outline" size={20} color={colors.text} />
+        <View style={{ position: 'relative', height: 40, width: 40 }}>
+          <PressableHighlight
+            accessibilityRole="button"
+            accessibilityLabel={
+              unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'
+            }
+            radius={20}
+            style={{
+              height: 40,
+              width: 40,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: colors.elevated,
+            }}
+            onPress={() => router.push('/notifications')}
+          >
+            <Ionicons name="notifications-outline" size={20} color={colors.text} />
+          </PressableHighlight>
           {unread > 0 ? (
             <View
+              pointerEvents="none"
               className="absolute -right-0.5 -top-0.5 h-5 min-w-5 items-center justify-center rounded-full px-1"
-              style={{ backgroundColor: colors.primary }}
+              style={{ backgroundColor: colors.primary, zIndex: 2 }}
             >
               <Text
                 style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 10, color: '#FFFFFF' }}
@@ -95,12 +111,14 @@ export function AppHeader() {
               </Text>
             </View>
           ) : null}
-        </Pressable>
+        </View>
 
-        <Pressable
+        <PressableHighlight
           onPress={() => router.push('/owner-profile')}
           accessibilityRole="button"
           accessibilityLabel="Owner profile"
+          radius={20}
+          style={{ height: 40, width: 40 }}
         >
           <Image
             source={
@@ -109,7 +127,7 @@ export function AppHeader() {
             style={{ width: 40, height: 40, borderRadius: 20 }}
             contentFit="cover"
           />
-        </Pressable>
+        </PressableHighlight>
       </View>
     </View>
   );

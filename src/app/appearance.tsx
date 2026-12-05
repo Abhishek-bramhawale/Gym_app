@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { useAppTheme } from '@/lib/theme-context';
 import { THEME_PRESETS, type ThemePresetId } from '@/lib/theme-presets';
 
@@ -98,12 +99,12 @@ export default function AppearanceScreen() {
             const selected = preset.id === presetId;
             const swatch = mode === 'dark' ? preset.dark : preset.light;
             return (
-              <Pressable
+              <PressableHighlight
                 key={preset.id}
                 onPress={() => setPresetId(preset.id as ThemePresetId)}
+                radius={20}
                 style={{
                   width: '47.5%',
-                  borderRadius: 20,
                   padding: 14,
                   backgroundColor: colors.card,
                   borderWidth: selected ? 2 : 1,
@@ -155,7 +156,7 @@ export default function AppearanceScreen() {
                     Selected
                   </Text>
                 ) : null}
-              </Pressable>
+              </PressableHighlight>
             );
           })}
         </View>

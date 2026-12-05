@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 
 import { DraggableBottomSheet } from '@/components/ui/draggable-bottom-sheet';
+import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { openCall, openWhatsApp } from '@/lib/contact';
 import { formatDayMonth } from '@/lib/ist';
 import {
@@ -291,15 +292,15 @@ export function NotificationActionSheet({ notification, visible, onClose }: Prop
       ) : (
         <>
           {actions.map((action) => (
-            <Pressable
+            <PressableHighlight
               key={action.key}
               onPress={action.onPress}
               disabled={action.disabled}
+              radius={16}
               style={{
                 marginBottom: 12,
                 flexDirection: 'row',
                 alignItems: 'center',
-                borderRadius: 16,
                 paddingHorizontal: 12,
                 paddingVertical: 14,
                 backgroundColor: colors.elevated,
@@ -340,7 +341,7 @@ export function NotificationActionSheet({ notification, visible, onClose }: Prop
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-            </Pressable>
+            </PressableHighlight>
           ))}
 
           {!memberId ? (

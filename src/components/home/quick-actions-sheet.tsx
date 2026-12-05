@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Text, View, Pressable } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { DraggableBottomSheet } from '@/components/ui/draggable-bottom-sheet';
+import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { useAppTheme } from '@/lib/theme-context';
 import { useUiStore } from '@/store/ui-store';
 
@@ -53,14 +54,14 @@ export function QuickActionsSheet() {
       </Text>
 
       {ACTIONS.map((action) => (
-        <Pressable
+        <PressableHighlight
           key={action.key}
           onPress={() => onAction(action.key)}
+          radius={16}
           style={{
             marginBottom: 12,
             flexDirection: 'row',
             alignItems: 'center',
-            borderRadius: 16,
             paddingHorizontal: 12,
             paddingVertical: 14,
             backgroundColor: colors.elevated,
@@ -96,7 +97,7 @@ export function QuickActionsSheet() {
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-        </Pressable>
+        </PressableHighlight>
       ))}
     </DraggableBottomSheet>
   );

@@ -28,6 +28,7 @@ import { SquareCameraModal } from '@/components/add-member/square-camera-modal';
 import { PaymentsTab } from '@/components/member/payments-tab';
 import { PhotosTab } from '@/components/member/photos-tab';
 import { ProfilePhotoViewer } from '@/components/member/profile-photo-viewer';
+import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { MemberProfileSkeleton } from '@/components/ui/skeleton';
 import { ageFromDob } from '@/lib/add-days';
 import { openCall, openWhatsApp } from '@/lib/contact';
@@ -636,13 +637,13 @@ export default function MemberProfileScreen() {
             {TABS.map((t) => {
               const active = tab === t;
               return (
-                <Pressable
+                <PressableHighlight
                   key={t}
                   onPress={() => setTab(t)}
+                  radius={999}
                   style={{
                     flex: 1,
                     alignItems: 'center',
-                    borderRadius: 999,
                     paddingVertical: 10,
                     backgroundColor: active ? colors.primary : colors.elevated,
                   }}
@@ -657,7 +658,7 @@ export default function MemberProfileScreen() {
                   >
                     {t}
                   </Text>
-                </Pressable>
+                </PressableHighlight>
               );
             })}
           </View>
@@ -911,7 +912,7 @@ function MenuItem({
   colors: ReturnType<typeof useAppTheme>['colors'];
 }) {
   return (
-    <Pressable
+    <PressableHighlight
       onPress={onPress}
       style={{
         flexDirection: 'row',
@@ -925,7 +926,7 @@ function MenuItem({
       <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 14, color: colors.text }}>
         {label}
       </Text>
-    </Pressable>
+    </PressableHighlight>
   );
 }
 

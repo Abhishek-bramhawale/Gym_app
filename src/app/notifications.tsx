@@ -18,6 +18,7 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { NotificationActionSheet } from '@/components/notifications/notification-action-sheet';
+import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { ListSkeleton } from '@/components/ui/skeleton';
 import { formatRelativeTime } from '@/lib/format';
 import {
@@ -301,19 +302,19 @@ export default function NotificationsScreen() {
           gap: 12,
         }}
       >
-        <Pressable
+        <PressableHighlight
           onPress={() => router.back()}
+          radius={20}
           style={{
             height: 40,
             width: 40,
             alignItems: 'center',
             justifyContent: 'center',
-            borderRadius: 12,
             backgroundColor: colors.elevated,
           }}
         >
           <Ionicons name="arrow-back" size={20} color={colors.text} />
-        </Pressable>
+        </PressableHighlight>
         <Text
           style={{
             flex: 1,
@@ -325,21 +326,23 @@ export default function NotificationsScreen() {
           Notifications
         </Text>
         {unreadCount > 0 ? (
-          <Pressable
+          <PressableHighlight
             onPress={() => markAll.mutate()}
             disabled={markAll.isPending}
-            hitSlop={8}
+            radius={8}
+            style={{ paddingHorizontal: 6, paddingVertical: 4, flexShrink: 0 }}
           >
             <Text
+              numberOfLines={1}
               style={{
                 fontFamily: 'Poppins_600SemiBold',
-                fontSize: 13,
+                fontSize: 11,
                 color: colors.primary,
               }}
             >
               Mark all as read
             </Text>
-          </Pressable>
+          </PressableHighlight>
         ) : null}
       </View>
 

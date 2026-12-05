@@ -9,6 +9,7 @@ import { DashboardHero } from '@/components/home/dashboard-hero';
 import { ProgressRing } from '@/components/home/progress-ring';
 import { RevenueChart } from '@/components/home/revenue-chart';
 import { MemberAvatar } from '@/components/members/member-avatar';
+import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { HomeSkeleton } from '@/components/ui/skeleton';
 import { openWhatsApp } from '@/lib/contact';
 import { formatINR } from '@/lib/format';
@@ -35,10 +36,10 @@ function StatCard({
   muted: string;
 }) {
   return (
-    <Pressable
+    <PressableHighlight
       onPress={onPress}
-      className="rounded-3xl p-3"
-      style={{ backgroundColor: cardBg }}
+      radius={24}
+      style={{ backgroundColor: cardBg, padding: 12 }}
     >
       <View
         className="mb-2 h-7 w-7 items-center justify-center rounded-lg"
@@ -52,7 +53,7 @@ function StatCard({
       <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 22, color: valueColor, marginTop: 2 }}>
         {value}
       </Text>
-    </Pressable>
+    </PressableHighlight>
   );
 }
 
@@ -121,10 +122,17 @@ export default function HomeScreen() {
         ) : data ? (
           <>
             {data.expireToday > 0 ? (
-              <Pressable
+              <PressableHighlight
                 onPress={() => goMembers('expiring')}
-                className="mb-3 flex-row items-center rounded-3xl px-3 py-3"
-                style={{ backgroundColor: colors.primary }}
+                radius={24}
+                style={{
+                  marginBottom: 12,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  paddingHorizontal: 12,
+                  paddingVertical: 12,
+                  backgroundColor: colors.primary,
+                }}
               >
                 <Ionicons name="warning" size={20} color="#FFFFFF" />
                 <Text
@@ -141,7 +149,7 @@ export default function HomeScreen() {
                     View
                   </Text>
                 </View>
-              </Pressable>
+              </PressableHighlight>
             ) : null}
 
             <View className="mb-3 flex-row items-center" style={{ gap: 12 }}>
@@ -270,11 +278,17 @@ export default function HomeScreen() {
               </Text>
             ) : (
               data.expiringSoon.map((member) => (
-                <Pressable
+                <PressableHighlight
                   key={member.id}
                   onPress={() => router.push(`/member/${member.id}` as `/member/${string}`)}
-                  className="mb-2 flex-row items-center rounded-3xl p-3"
-                  style={{ backgroundColor: colors.card }}
+                  radius={24}
+                  style={{
+                    marginBottom: 8,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    padding: 12,
+                    backgroundColor: colors.card,
+                  }}
                 >
                   <MemberAvatar name={member.full_name} uri={member.photo_url} size={44} />
                   <View className="ml-3 flex-1">
@@ -304,7 +318,7 @@ export default function HomeScreen() {
                   >
                     <Ionicons name="logo-whatsapp" size={20} color="#FFFFFF" />
                   </Pressable>
-                </Pressable>
+                </PressableHighlight>
               ))
             )}
 

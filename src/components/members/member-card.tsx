@@ -4,14 +4,14 @@ import { useCallback, useEffect } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
-  Extrapolation,
-  interpolate,
-  runOnJS,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withSpring,
-  withTiming,
+    Extrapolation,
+    interpolate,
+    runOnJS,
+    useAnimatedStyle,
+    useSharedValue,
+    withRepeat,
+    withSpring,
+    withTiming,
 } from 'react-native-reanimated';
 
 import { MemberAvatar } from '@/components/members/member-avatar';
@@ -23,6 +23,8 @@ import type { MemberStatus, MemberWithMembership } from '@/types/members';
 const ACTION_W = 76;
 const OPEN = 64;
 const THRESHOLD = 36;
+/** Snappy settle with almost no overshoot bounce. */
+const SNAP = { damping: 28, stiffness: 320, mass: 0.7, overshootClamping: true } as const;
 
 type Props = {
   member: MemberWithMembership;
@@ -45,15 +47,17 @@ function statusMeta(status: MemberStatus, colors: ReturnType<typeof useAppTheme>
 
 export function MemberCard({ member }: Props) {
   const router = useRouter();
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   const translateX = useSharedValue(0);
   const startX = useSharedValue(0);
+  const press = useSharedValue(0);
   const status = statusMeta(member.status, colors);
   const showStatus = member.status !== 'none';
   const phone = member.phone;
+  const pressOverlay = isDark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.06)';
 
   const reset = useCallback(() => {
-    translateX.value = withSpring(0, { damping: 18, stiffness: 220 });
+    translateX.value = withSpring(0, SNAP);
   }, [translateX]);
 
   const doCall = useCallback(() => {
@@ -75,6 +79,7 @@ export function MemberCard({ member }: Props) {
     .failOffsetY([-10, 10])
     .onBegin(() => {
       startX.value = translateX.value;
+      press.value = withTiming(0, { duration: 80 });
     })
     .onUpdate((e) => {
       const next = startX.value + e.translationX;
@@ -82,26 +87,40 @@ export function MemberCard({ member }: Props) {
     })
     .onEnd(() => {
       if (translateX.value > THRESHOLD) {
-        translateX.value = withSpring(OPEN, { damping: 16, stiffness: 200 });
+        translateX.value = withSpring(OPEN, SNAP);
       } else if (translateX.value < -THRESHOLD) {
-        translateX.value = withSpring(-OPEN, { damping: 16, stiffness: 200 });
+        translateX.value = withSpring(-OPEN, SNAP);
       } else {
-        translateX.value = withSpring(0, { damping: 18, stiffness: 220 });
+        translateX.value = withSpring(0, SNAP);
       }
     });
 
-  const tap = Gesture.Tap().onEnd(() => {
-    if (Math.abs(translateX.value) > THRESHOLD / 2) {
-      runOnJS(reset)();
-      return;
-    }
-    runOnJS(openProfile)();
-  });
+  // High maxDuration so the gray press stays while holding; open only on finger-up.
+  const tap = Gesture.Tap()
+    .maxDuration(60_000)
+    .maxDistance(14)
+    .onBegin(() => {
+      press.value = withTiming(1, { duration: 70 });
+    })
+    .onFinalize(() => {
+      press.value = withTiming(0, { duration: 140 });
+    })
+    .onEnd(() => {
+      if (Math.abs(translateX.value) > THRESHOLD / 2) {
+        runOnJS(reset)();
+        return;
+      }
+      runOnJS(openProfile)();
+    });
 
   const composed = Gesture.Exclusive(pan, tap);
 
   const cardStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: translateX.value }],
+  }));
+
+  const pressStyle = useAnimatedStyle(() => ({
+    opacity: press.value,
   }));
 
   const callRevealStyle = useAnimatedStyle(() => {
@@ -191,6 +210,7 @@ export function MemberCard({ member }: Props) {
               flexDirection: 'row',
               alignItems: 'center',
               borderRadius: 20,
+              overflow: 'hidden',
               paddingVertical: 12,
               paddingHorizontal: 12,
               backgroundColor: colors.card,
@@ -198,6 +218,21 @@ export function MemberCard({ member }: Props) {
             cardStyle,
           ]}
         >
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              {
+                position: 'absolute',
+                top: 0,
+                right: 0,
+                bottom: 0,
+                left: 0,
+                borderRadius: 20,
+                backgroundColor: pressOverlay,
+              },
+              pressStyle,
+            ]}
+          />
           <MemberAvatar name={member.full_name} uri={member.photo_url} size={48} />
 
           <View style={{ flex: 1, marginLeft: 12, marginRight: 8, justifyContent: 'center' }}>

@@ -1,7 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
+import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { useAppTheme } from '@/lib/theme-context';
+
+const CARD_RADIUS = 24;
 
 type Props = {
   icon: keyof typeof Ionicons.glyphMap;
@@ -11,6 +14,8 @@ type Props = {
   subtitle?: string;
   onPress: () => void;
   danger?: boolean;
+  /** First row in a rounded card group — rounds top corners to match the card. */
+  first?: boolean;
   last?: boolean;
 };
 
@@ -22,11 +27,12 @@ export function SettingsRow({
   subtitle,
   onPress,
   danger,
+  first,
   last,
 }: Props) {
   const { colors } = useAppTheme();
   return (
-    <Pressable
+    <PressableHighlight
       onPress={onPress}
       style={{
         flexDirection: 'row',
@@ -35,6 +41,14 @@ export function SettingsRow({
         paddingVertical: 14,
         borderBottomWidth: last ? 0 : 1,
         borderBottomColor: colors.border,
+        ...(first
+          ? { borderTopLeftRadius: CARD_RADIUS, borderTopRightRadius: CARD_RADIUS }
+          : null),
+        ...(last
+          ? { borderBottomLeftRadius: CARD_RADIUS, borderBottomRightRadius: CARD_RADIUS }
+          : null),
+        // Solo row (first + last): full pill-card corners
+        ...(first && last ? { borderRadius: CARD_RADIUS } : null),
       }}
     >
       <View
@@ -73,6 +87,6 @@ export function SettingsRow({
         ) : null}
       </View>
       {!danger ? <Ionicons name="chevron-forward" size={18} color={colors.muted} /> : null}
-    </Pressable>
+    </PressableHighlight>
   );
 }

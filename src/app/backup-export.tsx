@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import {
   exportMembersCsv,
   exportPaymentsCsv,
@@ -105,8 +106,11 @@ export default function BackupExportScreen() {
         </Text>
 
         <View style={{ backgroundColor: colors.card, borderRadius: 24, overflow: 'hidden' }}>
-          {actions.map((action, index) => (
-            <Pressable
+          {actions.map((action, index) => {
+            const isFirst = index === 0;
+            const isLast = index === actions.length - 1;
+            return (
+            <PressableHighlight
               key={action.key}
               onPress={action.onPress}
               disabled={busy != null}
@@ -115,10 +119,20 @@ export default function BackupExportScreen() {
                 alignItems: 'center',
                 paddingHorizontal: 14,
                 paddingVertical: 16,
-                borderBottomWidth: index === actions.length - 1 ? 0 : 1,
+                borderBottomWidth: isLast ? 0 : 1,
                 borderBottomColor: colors.border,
                 opacity: busy && busy !== action.key ? 0.5 : 1,
                 gap: 12,
+                ...(isFirst && isLast
+                  ? { borderRadius: 24 }
+                  : {
+                      ...(isFirst
+                        ? { borderTopLeftRadius: 24, borderTopRightRadius: 24 }
+                        : null),
+                      ...(isLast
+                        ? { borderBottomLeftRadius: 24, borderBottomRightRadius: 24 }
+                        : null),
+                    }),
               }}
             >
               <View
@@ -155,8 +169,9 @@ export default function BackupExportScreen() {
                 </Text>
               </View>
               <Ionicons name="share-outline" size={18} color={colors.muted} />
-            </Pressable>
-          ))}
+            </PressableHighlight>
+            );
+          })}
         </View>
       </ScrollView>
     </SafeAreaView>

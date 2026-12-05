@@ -1,6 +1,7 @@
-import { Dimensions, Pressable, ScrollView, Text, View } from 'react-native';
+import { Dimensions, ScrollView, Text, View } from 'react-native';
 
 import { DraggableBottomSheet } from '@/components/ui/draggable-bottom-sheet';
+import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { useAppTheme } from '@/lib/theme-context';
 
 const FILTER_SCROLL_MAX = Dimensions.get('window').height * 0.55;
@@ -49,10 +50,10 @@ function Chip({
   compact?: boolean;
 }) {
   return (
-    <Pressable
+    <PressableHighlight
       onPress={onPress}
+      radius={999}
       style={{
-        borderRadius: 999,
         paddingHorizontal: compact ? 8 : 12,
         paddingVertical: 6,
         backgroundColor: selected ? colors.primary : colors.elevated,
@@ -70,7 +71,7 @@ function Chip({
       >
         {label}
       </Text>
-    </Pressable>
+    </PressableHighlight>
   );
 }
 
@@ -86,9 +87,18 @@ function RadioRow({
   colors: ReturnType<typeof useAppTheme>['colors'];
 }) {
   return (
-    <Pressable
+    <PressableHighlight
       onPress={onPress}
-      style={{ marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }}
+      style={{
+        marginBottom: 10,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        borderRadius: 10,
+        overflow: 'hidden',
+        paddingVertical: 4,
+        paddingHorizontal: 2,
+      }}
     >
       <View
         style={{
@@ -114,7 +124,7 @@ function RadioRow({
       >
         {label}
       </Text>
-    </Pressable>
+    </PressableHighlight>
   );
 }
 
@@ -141,11 +151,15 @@ export function PaymentFilterSheet({
         <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 17, color: colors.text }}>
           Filter & Sort
         </Text>
-        <Pressable onPress={() => onChange({ ...DEFAULT_PAYMENT_FILTERS })}>
+        <PressableHighlight
+          radius={8}
+          onPress={() => onChange({ ...DEFAULT_PAYMENT_FILTERS })}
+          style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+        >
           <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 13, color: colors.primary }}>
             Reset
           </Text>
-        </Pressable>
+        </PressableHighlight>
       </View>
 
       <ScrollView
@@ -302,12 +316,12 @@ export function PaymentFilterSheet({
         />
       </ScrollView>
 
-      <Pressable
+      <PressableHighlight
+        radius={999}
         onPress={onApply}
         style={{
           marginTop: 14,
           alignItems: 'center',
-          borderRadius: 999,
           backgroundColor: colors.primary,
           paddingVertical: 12,
         }}
@@ -315,7 +329,7 @@ export function PaymentFilterSheet({
         <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 14, color: '#FFFFFF' }}>
           Apply Filters
         </Text>
-      </Pressable>
+      </PressableHighlight>
     </DraggableBottomSheet>
   );
 }

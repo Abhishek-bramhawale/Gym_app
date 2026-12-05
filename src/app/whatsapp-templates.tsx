@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
+import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { FormPageSkeleton } from '@/components/ui/skeleton';
 import {
   DEFAULT_WHATSAPP_TEMPLATES,
@@ -132,13 +133,13 @@ export default function WhatsAppTemplatesScreen() {
             {TABS.map((t) => {
               const active = tab === t.key;
               return (
-                <Pressable
+                <PressableHighlight
                   key={t.key}
                   onPress={() => setTab(t.key)}
+                  radius={999}
                   style={{
                     flex: 1,
                     alignItems: 'center',
-                    borderRadius: 999,
                     paddingVertical: 10,
                     backgroundColor: active ? colors.primary : colors.elevated,
                   }}
@@ -152,7 +153,7 @@ export default function WhatsAppTemplatesScreen() {
                   >
                     {t.label}
                   </Text>
-                </Pressable>
+                </PressableHighlight>
               );
             })}
           </View>
@@ -197,11 +198,11 @@ export default function WhatsAppTemplatesScreen() {
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
               {VARS.map((token) => (
-                <Pressable
+                <PressableHighlight
                   key={token}
                   onPress={() => insertVar(token)}
+                  radius={999}
                   style={{
-                    borderRadius: 999,
                     paddingHorizontal: 12,
                     paddingVertical: 7,
                     backgroundColor: colors.elevated,
@@ -216,7 +217,7 @@ export default function WhatsAppTemplatesScreen() {
                   >
                     {token}
                   </Text>
-                </Pressable>
+                </PressableHighlight>
               ))}
             </View>
           </View>

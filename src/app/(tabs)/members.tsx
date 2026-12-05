@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, Text, TextInput, View, Pressable } from 'react-native';
+import { FlatList, RefreshControl, Text, TextInput, View, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -10,7 +10,7 @@ import {
   FilterSortSheet,
   type MemberFilters,
 } from '@/components/members/filter-sort-sheet';
-import { MemberCard } from '@/components/members/member-card';
+import { MemberCard, MemberCardSkeleton } from '@/components/members/member-card';
 import { AppHeader } from '@/components/ui/app-header';
 import { fetchEnrichedMembers } from '@/lib/queries/gym-data';
 import { useAppTheme } from '@/lib/theme-context';
@@ -203,7 +203,7 @@ export default function MembersScreen() {
           data={QUICK_CHIPS}
           keyExtractor={(item) => item.key}
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8, paddingBottom: 8 }}
+          contentContainerStyle={{ gap: 6, paddingBottom: 4 }}
           renderItem={({ item }) => {
             const selected = quickChip === item.key;
             return (
@@ -217,13 +217,17 @@ export default function MembersScreen() {
                   setAppliedFilters((prev) => ({ ...prev, status }));
                   setDraftFilters((prev) => ({ ...prev, status }));
                 }}
-                className="rounded-full px-4 py-2"
-                style={{ backgroundColor: selected ? colors.primary : colors.card }}
+                style={{
+                  borderRadius: 999,
+                  paddingHorizontal: 12,
+                  paddingVertical: 5,
+                  backgroundColor: selected ? colors.primary : colors.card,
+                }}
               >
                 <Text
                   style={{
                     fontFamily: 'Poppins_500Medium',
-                    fontSize: 14,
+                    fontSize: 12,
                     color: selected ? '#FFFFFF' : colors.text,
                   }}
                 >
@@ -236,8 +240,10 @@ export default function MembersScreen() {
       </View>
 
       {isLoading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color={colors.primary} />
+        <View style={{ paddingHorizontal: 16, paddingTop: 4 }}>
+          {Array.from({ length: 8 }).map((_, i) => (
+            <MemberCardSkeleton key={`sk-${i}`} />
+          ))}
         </View>
       ) : error ? (
         <Pressable className="flex-1 items-center justify-center px-6" onPress={() => refetch()}>

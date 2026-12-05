@@ -39,22 +39,22 @@ export function SettingsRow({
     >
       <View
         style={{
-          height: 40,
-          width: 40,
-          borderRadius: 12,
+          height: 36,
+          width: 36,
+          borderRadius: 18,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: iconBg ?? colors.elevated,
+          backgroundColor: iconBg ?? (danger ? colors.primary : colors.elevated),
         }}
       >
-        <Ionicons name={icon} size={18} color={iconColor ?? (danger ? colors.primary : colors.text)} />
+        <Ionicons name={icon} size={16} color={iconColor ?? '#FFFFFF'} />
       </View>
       <View style={{ flex: 1, marginLeft: 12 }}>
         <Text
           style={{
             fontFamily: 'Poppins_600SemiBold',
             fontSize: 15,
-            color: danger ? colors.primary : colors.text,
+            color: danger ? '#EF4444' : colors.text,
           }}
         >
           {title}

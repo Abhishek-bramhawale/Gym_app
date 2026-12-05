@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
@@ -21,6 +20,7 @@ import {
 } from '@/components/payments/payment-filter-sheet';
 import { MemberAvatar } from '@/components/members/member-avatar';
 import { AppHeader } from '@/components/ui/app-header';
+import { ListSkeleton } from '@/components/ui/skeleton';
 import { formatINR } from '@/lib/format';
 import { addDaysISO, currentYearMonthIST, formatDayMonth, todayIST } from '@/lib/ist';
 import { supabase } from '@/lib/supabase';
@@ -288,9 +288,7 @@ export default function PaymentsScreen() {
       </View>
 
       {isLoading ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
+        <ListSkeleton count={10} />
       ) : error ? (
         <Pressable
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}

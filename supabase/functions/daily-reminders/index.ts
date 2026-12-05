@@ -198,6 +198,133 @@ function authorizeCron(req: Request): { ok: true } | { ok: false; error: string 
   return { ok: true };
 }
 
+type InsertedCounts = {
+  expiring_today: number;
+  expiring_3d: number;
+  expiring_7d: number;
+  expired: number;
+  birthday: number;
+};
+
+function buildSummaryBody(inserted: InsertedCounts): string | null {
+  const parts: string[] = [];
+  if (inserted.expiring_today > 0) {
+    parts.push(
+      `${inserted.expiring_today} expiring today`
+    );
+  }
+  if (inserted.expiring_3d > 0) {
+    parts.push(`${inserted.expiring_3d} in 3 days`);
+  }
+  if (inserted.expiring_7d > 0) {
+    parts.push(`${inserted.expiring_7d} in 7 days`);
+  }
+  if (inserted.expired > 0) {
+    parts.push(
+      `${inserted.expired} expired`
+    );
+  }
+  if (inserted.birthday > 0) {
+    parts.push(
+      inserted.birthday === 1
+        ? '1 birthday'
+        : `${inserted.birthday} birthdays`
+    );
+  }
+  if (parts.length === 0) return null;
+  return parts.join(' · ');
+}
+
+/**
+ * After all in-app notification rows are inserted, send at most ONE OS push
+ * summary per device token for this entire run (never one push per event).
+ * Expo Push API does not require auth by default; optional EXPO_ACCESS_TOKEN
+ * is used only if Enhanced Security is enabled on the Expo account.
+ */
+async function sendBatchedSummaryPush(
+  supabase: SupabaseClient,
+  inserted: InsertedCounts
+): Promise<{ sent: number; skipped: string; tokens: number }> {
+  const total =
+    inserted.expiring_today +
+    inserted.expiring_3d +
+    inserted.expiring_7d +
+    inserted.expired +
+    inserted.birthday;
+
+  if (total === 0) {
+    return { sent: 0, skipped: 'zero_events', tokens: 0 };
+  }
+
+  const body = buildSummaryBody(inserted);
+  if (!body) {
+    return { sent: 0, skipped: 'zero_events', tokens: 0 };
+  }
+
+  const { data: tokenRows, error: tokenError } = await supabase
+    .from('device_tokens')
+    .select('expo_push_token');
+
+  if (tokenError) {
+    console.error('device_tokens fetch failed', tokenError.message);
+    return { sent: 0, skipped: 'token_fetch_failed', tokens: 0 };
+  }
+
+  const tokens = (tokenRows ?? [])
+    .map((r) => r.expo_push_token as string)
+    .filter((t) => typeof t === 'string' && t.length > 0);
+
+  if (tokens.length === 0) {
+    return { sent: 0, skipped: 'no_device_tokens', tokens: 0 };
+  }
+
+  const accessToken = Deno.env.get('EXPO_ACCESS_TOKEN') ?? '';
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    'Accept-Encoding': 'gzip, deflate',
+    'Content-Type': 'application/json',
+  };
+  if (accessToken) {
+    headers.Authorization = `Bearer ${accessToken}`;
+  }
+
+  let sent = 0;
+  for (const token of tokens) {
+    // One HTTP request per device token; same summary for each (not per event)
+    try {
+      const res = await fetch('https://exp.host/--/api/v2/push/send', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          to: token,
+          sound: 'default',
+          title: 'HI-FI FITNESS',
+          body,
+          data: { screen: 'notifications' },
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        console.error('Expo push HTTP error', res.status, json);
+        continue;
+      }
+      const ticket = Array.isArray(json?.data) ? json.data[0] : json?.data;
+      if (ticket?.status === 'error') {
+        console.error('Expo push ticket error', ticket);
+        continue;
+      }
+      sent += 1;
+    } catch (e) {
+      console.error(
+        'Expo push send failed',
+        e instanceof Error ? e.message : String(e)
+      );
+    }
+  }
+
+  return { sent, skipped: sent === 0 ? 'all_sends_failed' : 'ok', tokens: tokens.length };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -285,12 +412,31 @@ Deno.serve(async (req) => {
       birthday: 0,
     };
 
+    const debug = {
+      members: memberList.length,
+      payments: paymentList.length,
+      withPlanEnd: latestPlan.size,
+      prefs: {
+        expiring_today: !!prefs.expiring_today,
+        expiring_3_days: !!prefs.expiring_3_days,
+        expiring_7_days: !!prefs.expiring_7_days,
+        expired_not_renewed: !!prefs.expired_not_renewed,
+        member_birthday: !!prefs.member_birthday,
+      },
+      daysHistogram: {} as Record<string, number>,
+      match3dNames: [] as string[],
+      skippedDedupe3d: 0,
+      insertFail3d: 0,
+    };
+
     // --- Expiry + expired events (members with a plan payment end_date) ---
     for (const [memberId, payment] of latestPlan) {
       const member = membersById.get(memberId);
       if (!member || !payment.end_date) continue;
       const name = member.full_name;
       const days = daysBetween(today, payment.end_date);
+      const histKey = String(days);
+      debug.daysHistogram[histKey] = (debug.daysHistogram[histKey] ?? 0) + 1;
 
       if (prefs.expiring_today && days === 0) {
         const ok = await insertNotification(
@@ -306,18 +452,36 @@ Deno.serve(async (req) => {
         if (ok) inserted.expiring_today += 1;
       }
 
-      if (prefs.expiring_3_days && days === 3) {
-        const ok = await insertNotification(
-          supabase,
-          {
-            type: 'expiring_3d',
-            member_id: memberId,
-            title: 'Expiring in 3 days',
-            body: `${name}'s membership ends in 3 days`,
-          },
-          today
-        );
-        if (ok) inserted.expiring_3d += 1;
+      if (days === 3) {
+        debug.match3dNames.push(name);
+        if (!prefs.expiring_3_days) {
+          // pref off — counted in match3dNames for diagnosis
+        } else {
+          const existed = await alreadyExistsToday(
+            supabase,
+            'expiring_3d',
+            memberId,
+            today
+          );
+          if (existed) {
+            debug.skippedDedupe3d += 1;
+          } else {
+            const ok = await insertNotification(
+              supabase,
+              {
+                type: 'expiring_3d',
+                member_id: memberId,
+                title: 'Expiring in 3 days',
+                body: `${name}'s membership ends in 3 days`,
+              },
+              today
+            );
+            // insertNotification also dedupes; if false here it's an insert error
+            // (dedupe already checked above)
+            if (ok) inserted.expiring_3d += 1;
+            else debug.insertFail3d += 1;
+          }
+        }
       }
 
       if (prefs.expiring_7_days && days === 7) {
@@ -394,8 +558,8 @@ Deno.serve(async (req) => {
       }
     }
 
-    // --- Expo push (stub) ---
-    // No owner device-token store yet. When added, send Expo push for each inserted row here.
+    // --- Expo push: ONE summary notification for the whole run (never per-event) ---
+    const pushResult = await sendBatchedSummaryPush(supabase, inserted);
 
     // --- reminders_log / WhatsApp (stub) ---
     // WhatsApp reminder send path not built yet. When added, write reminders_log entries here.
@@ -417,7 +581,9 @@ Deno.serve(async (req) => {
         ok: true,
         today,
         inserted,
+        push: pushResult,
         cleaned: cleaned ?? 0,
+        debug,
       }),
       {
         status: 200,

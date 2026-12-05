@@ -14,6 +14,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DraggableBottomSheet } from '@/components/ui/draggable-bottom-sheet';
+import { ListSkeleton } from '@/components/ui/skeleton';
 import { formatINR } from '@/lib/format';
 import {
   createPlan,
@@ -184,9 +185,7 @@ export default function PlansPricingScreen() {
       </View>
 
       {isLoading ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
+        <ListSkeleton count={6} />
       ) : (
         <ScrollView
           contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 100 }}

@@ -153,9 +153,9 @@ export function FilterSortSheet({ visible, value, onChange, onApply, onClose }: 
           style={{
             marginBottom: 20,
             flexDirection: 'row',
-            flexWrap: 'wrap',
-            justifyContent: 'center',
-            gap: 8,
+            flexWrap: 'nowrap',
+            justifyContent: 'space-between',
+            gap: 6,
           }}
         >
           {(
@@ -173,6 +173,7 @@ export function FilterSortSheet({ visible, value, onChange, onApply, onClose }: 
               selected={value.status === key}
               onPress={() => onChange({ ...value, status: key })}
               colors={colors}
+              compact
             />
           ))}
         </View>

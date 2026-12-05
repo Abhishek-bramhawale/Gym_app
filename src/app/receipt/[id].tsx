@@ -4,7 +4,6 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   Pressable,
   ScrollView,
@@ -18,6 +17,7 @@ import {
   buildPaymentWhatsAppMessage,
   sharePaymentWhatsApp,
 } from '@/components/member/payment-detail-sheet';
+import { DetailCardSkeleton } from '@/components/ui/skeleton';
 import { formatINR } from '@/lib/format';
 import { formatDayMonth } from '@/lib/ist';
 import {
@@ -110,8 +110,8 @@ export default function ReceiptScreen() {
 
   if (isLoading) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={colors.primary} />
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+        <DetailCardSkeleton />
       </SafeAreaView>
     );
   }

@@ -111,33 +111,33 @@ export default function MoreScreen() {
           }}
         >
           <SettingsRow
-            icon="pricetags-outline"
-            iconColor={colors.primary}
-            iconBg={colors.primaryMuted}
+            icon="pricetags"
+            iconColor="#FFFFFF"
+            iconBg="#8B5CF6"
             title="Plans & Pricing"
             subtitle="Membership plans and rates"
             onPress={() => router.push('/plans-pricing')}
           />
           <SettingsRow
             icon="logo-whatsapp"
-            iconColor="#25D366"
-            iconBg="rgba(37,211,102,0.15)"
+            iconColor="#FFFFFF"
+            iconBg="#25D366"
             title="WhatsApp Templates"
             subtitle="Expiry, receipt & birthday messages"
             onPress={() => router.push('/whatsapp-templates')}
           />
           <SettingsRow
-            icon="notifications-outline"
-            iconColor="#F59E0B"
-            iconBg="rgba(245,158,11,0.15)"
+            icon="notifications"
+            iconColor="#FFFFFF"
+            iconBg="#F59E0B"
             title="Notification Settings"
             subtitle="Reminders and alerts"
             onPress={() => router.push('/notification-settings')}
           />
           <SettingsRow
-            icon="cloud-download-outline"
-            iconColor="#3B82F6"
-            iconBg="rgba(59,130,246,0.15)"
+            icon="cloud-download"
+            iconColor="#FFFFFF"
+            iconBg="#3B82F6"
             title="Backup & Export"
             subtitle="Download CSV of gym data"
             onPress={() => router.push('/backup-export')}
@@ -166,9 +166,9 @@ export default function MoreScreen() {
           }}
         >
           <SettingsRow
-            icon="color-palette-outline"
-            iconColor={colors.primary}
-            iconBg={colors.primaryMuted}
+            icon="color-palette"
+            iconColor="#FFFFFF"
+            iconBg="#14B8A6"
             title="Appearance"
             subtitle={`${preset.name} · ${mode === 'dark' ? 'Dark' : 'Light'}`}
             onPress={() => router.push('/appearance')}
@@ -185,9 +185,9 @@ export default function MoreScreen() {
           }}
         >
           <SettingsRow
-            icon="log-out-outline"
-            iconColor={colors.primary}
-            iconBg={colors.primaryMuted}
+            icon="log-out"
+            iconColor="#FFFFFF"
+            iconBg="#EF4444"
             title="Log out"
             onPress={confirmLogout}
             danger

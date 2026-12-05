@@ -1,15 +1,34 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, RefreshControl, ScrollView, Text, View, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
+
+const HEADER_BTN_SHADOW = {
+  shadowColor: '#000',
+  shadowOpacity: 0.1,
+  shadowRadius: 8,
+  shadowOffset: { width: 0, height: 2 },
+  elevation: 3,
+} as const;
+
+const ACTION_SHADOW = {
+  shadowColor: '#000',
+  shadowOpacity: 0.18,
+  shadowRadius: 8,
+  shadowOffset: { width: 0, height: 4 },
+  elevation: 4,
+} as const;
 
 import { SquareCameraModal } from '@/components/add-member/square-camera-modal';
 import { PaymentsTab } from '@/components/member/payments-tab';
 import { PhotosTab } from '@/components/member/photos-tab';
 import { ProfilePhotoViewer } from '@/components/member/profile-photo-viewer';
+import { MemberProfileSkeleton } from '@/components/ui/skeleton';
 import { ageFromDob } from '@/lib/add-days';
 import { openCall, openWhatsApp } from '@/lib/contact';
 import { formatINR } from '@/lib/format';
@@ -29,7 +48,7 @@ function avatarStoragePath(photoUrl: string): string | null {
   return decodeURIComponent(photoUrl.slice(idx + marker.length).split('?')[0]);
 }
 
-const TABS = ['Overview', 'Payments', 'Photos', 'History'] as const;
+const TABS = ['Overview', 'Payments', 'Photos'] as const;
 
 function formatPhone(phone: string) {
   const digits = phone.replace(/\D/g, '');
@@ -179,7 +198,12 @@ export default function MemberProfileScreen() {
 
   function statusPillText() {
     if (!data) return '';
-    if (data.status === 'new') return 'New';
+    if (data.status === 'new') {
+      const joined = formatDayMonth(data.joining_date ?? data.created_at.slice(0, 10));
+      // Short day+month only, e.g. "5 Dec"
+      const shortJoined = joined.replace(/\s+\d{4}$/, '');
+      return `New · joined on ${shortJoined}`;
+    }
     if (data.status === 'active' && data.end_date) {
       return `Active · till ${formatDayMonth(data.end_date)}`;
     }
@@ -194,12 +218,12 @@ export default function MemberProfileScreen() {
     return 'No plan';
   }
 
-  function statusColor() {
+  function statusSolidColor() {
     if (!data) return '#9CA3AF';
-    if (data.status === 'new') return colors.statusNew;
-    if (data.status === 'active') return colors.statusActive;
-    if (data.status === 'expiring') return colors.statusExpiring;
-    if (data.status === 'expired') return colors.statusExpired;
+    if (data.status === 'new') return '#3B82F6';
+    if (data.status === 'active') return '#2FA866';
+    if (data.status === 'expiring') return '#F59E0B';
+    if (data.status === 'expired') return '#E0301E';
     return '#9CA3AF';
   }
 
@@ -233,10 +257,11 @@ export default function MemberProfileScreen() {
             alignItems: 'center',
             justifyContent: 'center',
             borderRadius: 20,
-            backgroundColor: colors.elevated,
+            backgroundColor: '#FFFFFF',
+            ...HEADER_BTN_SHADOW,
           }}
         >
-          <Ionicons name="arrow-back" size={20} color={colors.text} />
+          <Ionicons name="arrow-back" size={20} color="#111827" />
         </Pressable>
         <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 18, color: colors.text }}>
           Member
@@ -249,13 +274,14 @@ export default function MemberProfileScreen() {
               alignItems: 'center',
               justifyContent: 'center',
               borderRadius: 20,
-              backgroundColor: colors.elevated,
+              backgroundColor: '#FFFFFF',
+              ...HEADER_BTN_SHADOW,
             }}
             onPress={() =>
               router.push(`/edit-member?id=${id}` as `/edit-member?id=${string}`)
             }
           >
-            <Ionicons name="create-outline" size={18} color={colors.text} />
+            <Ionicons name="create-outline" size={18} color="#111827" />
           </Pressable>
           <View>
             <Pressable
@@ -265,11 +291,12 @@ export default function MemberProfileScreen() {
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderRadius: 20,
-                backgroundColor: colors.elevated,
+                backgroundColor: '#FFFFFF',
+                ...HEADER_BTN_SHADOW,
               }}
               onPress={() => setMenuOpen((v) => !v)}
             >
-              <Ionicons name="ellipsis-horizontal" size={18} color={colors.text} />
+              <Ionicons name="ellipsis-horizontal" size={18} color="#111827" />
             </Pressable>
             {menuOpen ? (
               <View
@@ -350,9 +377,7 @@ export default function MemberProfileScreen() {
       ) : null}
 
       {isLoading ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
+        <MemberProfileSkeleton />
       ) : error || !data ? (
         <Pressable
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}
@@ -376,73 +401,90 @@ export default function MemberProfileScreen() {
         >
           {/* Avatar + name + status */}
           <View style={{ alignItems: 'center', paddingTop: 8, marginBottom: 16 }}>
-            <Pressable
-              onPress={() => {
-                if (localPreviewUri || data.photo_url) setPhotoViewerOpen(true);
-                else pickProfilePhoto();
-              }}
+            <View
               style={{
                 marginBottom: 12,
-                shadowColor: colors.primary,
-                shadowOpacity: 0.5,
-                shadowRadius: 18,
-                shadowOffset: { width: 0, height: 0 },
-                elevation: 8,
+                width: 132,
+                height: 132,
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
-              {localPreviewUri || data.photo_url ? (
-                <Image
-                  source={{ uri: localPreviewUri ?? data.photo_url! }}
+              {/* Very tight red halo (~6px outside avatar edge) */}
+              <Svg
+                width={132}
+                height={132}
+                style={{ position: 'absolute' }}
+                pointerEvents="none"
+              >
+                <Defs>
+                  <RadialGradient id="avatarRedGlow" cx="50%" cy="50%" r="50%">
+                    <Stop offset="0%" stopColor="#E0301E" stopOpacity={0} />
+                    <Stop offset="88%" stopColor="#E0301E" stopOpacity={0} />
+                    <Stop offset="92%" stopColor="#E0301E" stopOpacity={0.75} />
+                    <Stop offset="96%" stopColor="#E0301E" stopOpacity={0.35} />
+                    <Stop offset="100%" stopColor="#E0301E" stopOpacity={0} />
+                  </RadialGradient>
+                </Defs>
+                <Circle cx={66} cy={66} r={66} fill="url(#avatarRedGlow)" />
+              </Svg>
+              <Pressable
+                onPress={() => {
+                  if (localPreviewUri || data.photo_url) setPhotoViewerOpen(true);
+                  else pickProfilePhoto();
+                }}
+              >
+                {localPreviewUri || data.photo_url ? (
+                  <Image
+                    source={{ uri: localPreviewUri ?? data.photo_url! }}
+                    style={{
+                      width: 120,
+                      height: 120,
+                      borderRadius: 60,
+                    }}
+                    contentFit="cover"
+                  />
+                ) : (
+                  <View
+                    style={{
+                      height: 120,
+                      width: 120,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: 60,
+                      backgroundColor: colors.elevated,
+                    }}
+                  >
+                    <Ionicons name="person" size={48} color={colors.muted} />
+                  </View>
+                )}
+                <Pressable
                   style={{
-                    width: 120,
-                    height: 120,
-                    borderRadius: 60,
-                    borderWidth: 3,
-                    borderColor: colors.primary,
-                  }}
-                  contentFit="cover"
-                />
-              ) : (
-                <View
-                  style={{
-                    height: 120,
-                    width: 120,
+                    position: 'absolute',
+                    bottom: 4,
+                    right: 4,
+                    height: 32,
+                    width: 32,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    borderRadius: 60,
-                    backgroundColor: colors.elevated,
-                    borderWidth: 3,
-                    borderColor: colors.primary,
+                    borderRadius: 16,
+                    backgroundColor: colors.primary,
+                    ...ACTION_SHADOW,
                   }}
+                  onPress={(e) => {
+                    e.stopPropagation?.();
+                    pickProfilePhoto();
+                  }}
+                  disabled={uploading}
                 >
-                  <Ionicons name="person" size={48} color={colors.muted} />
-                </View>
-              )}
-              <Pressable
-                style={{
-                  position: 'absolute',
-                  bottom: 4,
-                  right: 4,
-                  height: 32,
-                  width: 32,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: 16,
-                  backgroundColor: colors.primary,
-                }}
-                onPress={(e) => {
-                  e.stopPropagation?.();
-                  pickProfilePhoto();
-                }}
-                disabled={uploading}
-              >
-                {uploading ? (
-                  <ActivityIndicator color="#FFF" size="small" />
-                ) : (
-                  <Ionicons name="camera" size={14} color="#FFF" />
-                )}
+                  {uploading ? (
+                    <ActivityIndicator color="#FFF" size="small" />
+                  ) : (
+                    <Ionicons name="camera" size={14} color="#FFF" />
+                  )}
+                </Pressable>
               </Pressable>
-            </Pressable>
+            </View>
 
             <ProfilePhotoViewer
               visible={photoViewerOpen}
@@ -463,21 +505,55 @@ export default function MemberProfileScreen() {
             >
               {data.full_name}
             </Text>
-            <View
-              style={{
-                marginTop: 8,
-                borderRadius: 999,
-                paddingHorizontal: 12,
-                paddingVertical: 6,
-                backgroundColor: `${statusColor()}22`,
-              }}
-            >
-              <Text
-                style={{ fontFamily: 'Poppins_600SemiBold', color: statusColor(), fontSize: 12 }}
+            {data.status === 'active' ? (
+              <LinearGradient
+                colors={['#2FA866', '#5CBF73']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{
+                  marginTop: 8,
+                  borderRadius: 999,
+                  paddingHorizontal: 18,
+                  paddingVertical: 3,
+                  minWidth: 72,
+                  alignItems: 'center',
+                }}
               >
-                {statusPillText()}
-              </Text>
-            </View>
+                <Text
+                  style={{
+                    fontFamily: 'Poppins_700Bold',
+                    color: '#FFFFFF',
+                    fontSize: 11,
+                    letterSpacing: 0.3,
+                  }}
+                >
+                  {statusPillText()}
+                </Text>
+              </LinearGradient>
+            ) : (
+              <View
+                style={{
+                  marginTop: 8,
+                  borderRadius: 999,
+                  paddingHorizontal: 18,
+                  paddingVertical: 3,
+                  minWidth: 72,
+                  alignItems: 'center',
+                  backgroundColor: statusSolidColor(),
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: 'Poppins_700Bold',
+                    color: '#FFFFFF',
+                    fontSize: 11,
+                    letterSpacing: 0.3,
+                  }}
+                >
+                  {statusPillText()}
+                </Text>
+              </View>
+            )}
           </View>
 
           {/* Quick actions */}
@@ -495,8 +571,8 @@ export default function MemberProfileScreen() {
                   key: 'call',
                   label: 'Call',
                   icon: 'call' as const,
-                  bg: colors.elevated,
-                  color: colors.text,
+                  bg: '#55555A',
+                  color: '#FFFFFF',
                   onPress: () => openCall(data.phone),
                 },
                 {
@@ -509,8 +585,8 @@ export default function MemberProfileScreen() {
                 },
                 {
                   key: 'payment',
-                  label: 'Add Payment',
-                  icon: 'cash' as const,
+                  label: 'Renew',
+                  icon: 'refresh' as const,
                   bg: colors.primary,
                   color: '#FFFFFF',
                   onPress: () =>
@@ -529,6 +605,7 @@ export default function MemberProfileScreen() {
                     justifyContent: 'center',
                     borderRadius: 28,
                     backgroundColor: action.bg,
+                    ...ACTION_SHADOW,
                   }}
                 >
                   <Ionicons name={action.icon} size={22} color={action.color} />
@@ -548,12 +625,13 @@ export default function MemberProfileScreen() {
             ))}
           </View>
 
-          {/* Tabs */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={{ marginBottom: 16 }}
-            contentContainerStyle={{ gap: 8 }}
+          {/* Tabs — equal width, no scroll */}
+          <View
+            style={{
+              marginBottom: 16,
+              flexDirection: 'row',
+              gap: 8,
+            }}
           >
             {TABS.map((t) => {
               const active = tab === t;
@@ -562,25 +640,27 @@ export default function MemberProfileScreen() {
                   key={t}
                   onPress={() => setTab(t)}
                   style={{
+                    flex: 1,
+                    alignItems: 'center',
                     borderRadius: 999,
-                    paddingHorizontal: 16,
-                    paddingVertical: 8,
+                    paddingVertical: 10,
                     backgroundColor: active ? colors.primary : colors.elevated,
                   }}
                 >
                   <Text
                     style={{
-                      fontFamily: 'Poppins_500Medium',
+                      fontFamily: 'Poppins_600SemiBold',
                       fontSize: 13,
                       color: active ? '#FFFFFF' : colors.muted,
                     }}
+                    numberOfLines={1}
                   >
                     {t}
                   </Text>
                 </Pressable>
               );
             })}
-          </ScrollView>
+          </View>
 
           {tab === 'Overview' ? (
             <>
@@ -596,7 +676,7 @@ export default function MemberProfileScreen() {
               >
                 <DetailRow
                   icon="call"
-                  color="#F59E0B"
+                  color="#FFC03D"
                   title="Phone"
                   value={formatPhone(data.phone)}
                   colors={colors}
@@ -610,14 +690,14 @@ export default function MemberProfileScreen() {
                 />
                 <DetailRow
                   icon={genderIcon}
-                  color="#3B82F6"
+                  color="#3B7DD8"
                   title="Gender"
                   value={data.gender ? data.gender : '—'}
                   colors={colors}
                 />
                 <DetailRow
                   icon="calendar"
-                  color="#F97316"
+                  color="#FFA244"
                   title="DOB"
                   value={
                     data.dob
@@ -628,14 +708,14 @@ export default function MemberProfileScreen() {
                 />
                 <DetailRow
                   icon="calendar-outline"
-                  color="#3B82F6"
+                  color="#27446E"
                   title="Joining date"
                   value={formatDayMonth(data.joining_date ?? data.created_at.slice(0, 10))}
                   colors={colors}
                 />
                 <DetailRow
                   icon="sunny"
-                  color="#F59E0B"
+                  color="#FFA244"
                   title="Batch"
                   value={data.batch || '—'}
                   colors={colors}
@@ -674,61 +754,72 @@ export default function MemberProfileScreen() {
                     Signed up for: {signedUpLabel(data)}
                   </Text>
                 ) : null}
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'flex-end',
-                    justifyContent: 'space-between',
-                  }}
-                >
-                  <Text
+                {data.start_date && data.end_date ? (
+                  <View
                     style={{
-                      flex: 1,
-                      fontFamily: 'Poppins_400Regular',
-                      fontSize: 13,
-                      color: colors.muted,
-                      paddingRight: 12,
+                      flexDirection: 'row',
+                      alignItems: 'flex-end',
+                      justifyContent: 'space-between',
                     }}
                   >
-                    {data.start_date && data.end_date
-                      ? `${formatDayMonth(data.start_date)} → ${formatDayMonth(data.end_date)}`
-                      : data.status === 'new'
-                        ? 'Awaiting first payment'
-                        : data.payment_count === 0
-                          ? 'No payment recorded'
-                          : planLabel(data)}
-                  </Text>
-                  <Text
-                    style={{
-                      fontFamily: 'Poppins_700Bold',
-                      fontSize: 22,
-                      color: colors.text,
-                    }}
-                  >
-                    {data.latest_payment
-                      ? formatINR(data.latest_payment.amount_paid)
-                      : '—'}
-                  </Text>
-                </View>
+                    <Text
+                      style={{
+                        flex: 1,
+                        fontFamily: 'Poppins_400Regular',
+                        fontSize: 13,
+                        color: colors.muted,
+                        paddingRight: 12,
+                      }}
+                    >
+                      {`${formatDayMonth(data.start_date)} → ${formatDayMonth(data.end_date)}`}
+                    </Text>
+                    <Text
+                      style={{
+                        fontFamily: 'Poppins_700Bold',
+                        fontSize: 22,
+                        color: colors.text,
+                      }}
+                    >
+                      {data.latest_payment
+                        ? formatINR(data.latest_payment.amount_paid)
+                        : '—'}
+                    </Text>
+                  </View>
+                ) : (
+                  <View style={{ alignItems: 'center', marginTop: 8 }}>
+                    <View
+                      style={{
+                        borderRadius: 999,
+                        paddingHorizontal: 14,
+                        paddingVertical: 7,
+                        backgroundColor:
+                          data.status === 'new' || data.payment_count === 0
+                            ? '#E0301E'
+                            : statusSolidColor(),
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontFamily: 'Poppins_700Bold',
+                          fontSize: 12,
+                          color: '#FFFFFF',
+                        }}
+                      >
+                        {data.status === 'new'
+                          ? 'Awaiting first payment'
+                          : data.payment_count === 0
+                            ? 'No payment recorded'
+                            : planLabel(data)}
+                      </Text>
+                    </View>
+                  </View>
+                )}
               </View>
             </>
           ) : tab === 'Payments' ? (
             <PaymentsTab member={data} />
-          ) : tab === 'Photos' ? (
-            <PhotosTab member={data} />
           ) : (
-            <View
-              style={{
-                alignItems: 'center',
-                borderRadius: 24,
-                backgroundColor: colors.card,
-                paddingVertical: 48,
-              }}
-            >
-              <Text style={{ fontFamily: 'Poppins_400Regular', color: colors.muted }}>
-                {tab} coming soon
-              </Text>
-            </View>
+            <PhotosTab member={data} />
           )}
         </ScrollView>
       )}
@@ -775,11 +866,11 @@ function DetailRow({
           width: 36,
           alignItems: 'center',
           justifyContent: 'center',
-          borderRadius: 10,
-          backgroundColor: `${color}26`,
+          borderRadius: 18,
+          backgroundColor: color,
         }}
       >
-        <Ionicons name={icon} size={16} color={color} />
+        <Ionicons name={icon} size={16} color="#FFFFFF" />
       </View>
       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
         <Text
@@ -837,3 +928,4 @@ function MenuItem({
     </Pressable>
   );
 }
+

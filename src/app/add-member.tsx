@@ -25,6 +25,8 @@ import { z } from 'zod';
 import { SquareCameraModal } from '@/components/add-member/square-camera-modal';
 import { StepIndicator } from '@/components/add-member/step-indicator';
 import { ProfilePhotoViewer } from '@/components/member/profile-photo-viewer';
+import { UploadProgressDialog } from '@/components/ui/upload-progress-dialog';
+import { useUploadProgress } from '@/hooks/use-upload-progress';
 import { pickFromGallery } from '@/lib/image';
 import { formatDayMonth, todayIST } from '@/lib/ist';
 import { createMember } from '@/lib/queries/create-member';
@@ -77,6 +79,7 @@ export default function AddMemberScreen() {
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [withTrainer, setWithTrainer] = useState(false);
   const [saving, setSaving] = useState(false);
+  const uploadProgress = useUploadProgress();
 
   const form = useForm<DetailsForm>({
     resolver: zodResolver(detailsSchema),
@@ -261,6 +264,9 @@ export default function AddMemberScreen() {
 
     const values = form.getValues();
     setSaving(true);
+    if (photoUri) {
+      uploadProgress.begin({ subtitle: 'Uploading profile photo' });
+    }
     try {
       const memberId = await createMember({
         full_name: values.full_name,
@@ -274,6 +280,7 @@ export default function AddMemberScreen() {
         photoUri,
         plan: selectedPlan,
         with_trainer: withTrainer,
+        photoUpload: photoUri ? uploadProgress.uploadOptionsFor(0) : undefined,
       });
 
       await queryClient.invalidateQueries({ queryKey: ['members-enriched'] });
@@ -285,6 +292,7 @@ export default function AddMemberScreen() {
       showToast(message);
     } finally {
       setSaving(false);
+      uploadProgress.end();
     }
   }
 
@@ -879,6 +887,11 @@ export default function AddMemberScreen() {
           setPhotoUri(null);
           setPhotoViewerOpen(false);
         }}
+      />
+
+      <UploadProgressDialog
+        progress={uploadProgress.progress}
+        onCancel={uploadProgress.cancel}
       />
     </SafeAreaView>
   );

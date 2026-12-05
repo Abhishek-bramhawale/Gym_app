@@ -204,6 +204,7 @@ export default function PaymentsScreen() {
               borderRadius: 16,
               backgroundColor: colors.card,
               paddingHorizontal: 12,
+              overflow: 'hidden',
             }}
           >
             <Ionicons name="search" size={18} color={colors.muted} />
@@ -211,10 +212,15 @@ export default function PaymentsScreen() {
               style={{
                 marginLeft: 8,
                 flex: 1,
+                height: 48,
                 fontFamily: 'Poppins_400Regular',
                 fontSize: 14,
                 color: colors.text,
                 paddingVertical: 0,
+                paddingHorizontal: 0,
+                margin: 0,
+                textAlignVertical: 'center',
+                includeFontPadding: false,
               }}
               placeholder="Search by member"
               placeholderTextColor={colors.muted}
@@ -222,6 +228,10 @@ export default function PaymentsScreen() {
               onChangeText={setSearch}
               autoCorrect={false}
               autoCapitalize="none"
+              scrollEnabled={false}
+              multiline={false}
+              numberOfLines={1}
+              underlineColorAndroid="transparent"
             />
             {search ? (
               <Pressable onPress={() => setSearch('')} hitSlop={8}>
@@ -365,7 +375,7 @@ export default function PaymentsScreen() {
                   gap: 12,
                 }}
               >
-                <MemberAvatar name={name} uri={photo} size={40} />
+                <MemberAvatar name={name} uri={photo} size={48} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
                     <Text

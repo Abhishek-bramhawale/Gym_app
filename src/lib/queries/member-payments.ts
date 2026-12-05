@@ -223,6 +223,44 @@ export async function deletePayment(paymentId: string): Promise<void> {
   if (error) throw error;
 }
 
+export type UpdateSimplePaymentInput = {
+  id: string;
+  amount_paid: number;
+  start_date: string;
+  end_date: string;
+  duration_months: number;
+  payment_mode: string;
+  payment_date: string;
+  notes?: string | null;
+};
+
+export async function updateSimplePaymentRecord(
+  input: UpdateSimplePaymentInput
+): Promise<void> {
+  const amountPaid = Math.max(0, Number(input.amount_paid) || 0);
+  if (amountPaid <= 0) {
+    throw new Error('Enter an amount paid');
+  }
+
+  const { error } = await supabase
+    .from('payments')
+    .update({
+      duration_months: input.duration_months,
+      base_amount: amountPaid,
+      final_amount: amountPaid,
+      amount_paid: amountPaid,
+      due_amount: 0,
+      payment_mode: input.payment_mode,
+      payment_date: input.payment_date,
+      start_date: input.start_date,
+      end_date: input.end_date,
+      notes: input.notes?.trim() ? input.notes.trim() : null,
+    })
+    .eq('id', input.id);
+
+  if (error) throw error;
+}
+
 export async function createSimplePaymentRecord(
   input: CreateSimplePaymentInput
 ): Promise<string> {

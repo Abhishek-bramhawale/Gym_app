@@ -9,9 +9,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BeforeAfterSlider } from '@/components/member/before-after-slider';
 import {
+  EMPTY_UPLOAD_PROGRESS,
   UploadProgressDialog,
   type UploadProgressInfo,
-} from '@/components/member/upload-progress-dialog';
+} from '@/components/ui/upload-progress-dialog';
 import { ZoomableImage } from '@/components/member/zoomable-image';
 import { MemberAvatar } from '@/components/members/member-avatar';
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
@@ -35,17 +36,6 @@ import { useUiStore } from '@/store/ui-store';
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 const VIEWER_IMAGE_H = SCREEN_H * 0.78;
 
-const EMPTY_UPLOAD: UploadProgressInfo = {
-  visible: false,
-  current: 0,
-  total: 0,
-  overallPercent: 0,
-  filePercent: 0,
-  speedBps: 0,
-  loadedBytes: 0,
-  totalBytes: 0,
-};
-
 type Props = {
   member: MemberDetail;
 };
@@ -62,7 +52,7 @@ export function PhotosTab({ member }: Props) {
   const [takenAt, setTakenAt] = useState(todayIST());
   const [showDate, setShowDate] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [uploadUi, setUploadUi] = useState<UploadProgressInfo>(EMPTY_UPLOAD);
+  const [uploadUi, setUploadUi] = useState<UploadProgressInfo>(EMPTY_UPLOAD_PROGRESS);
 
   useEffect(() => {
     if (!viewer) {
@@ -159,14 +149,11 @@ export function PhotosTab({ member }: Props) {
     abortRef.current = controller;
 
     setUploadUi({
+      ...EMPTY_UPLOAD_PROGRESS,
       visible: true,
       current: 1,
       total: uris.length,
-      overallPercent: 0,
-      filePercent: 0,
-      speedBps: 0,
-      loadedBytes: 0,
-      totalBytes: 0,
+      subtitle: 'Sending photo to Cloudinary',
     });
 
     let uploaded = 0;
@@ -253,7 +240,7 @@ export function PhotosTab({ member }: Props) {
     } finally {
       abortRef.current = null;
       setSaving(false);
-      setUploadUi(EMPTY_UPLOAD);
+      setUploadUi(EMPTY_UPLOAD_PROGRESS);
     }
   }
 

@@ -20,6 +20,9 @@ import { ProfilePhotoViewer } from '@/components/member/profile-photo-viewer';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { FormPageSkeleton } from '@/components/ui/skeleton';
+import { UploadProgressDialog } from '@/components/ui/upload-progress-dialog';
+import { useUploadProgress } from '@/hooks/use-upload-progress';
+import { UploadAbortedError } from '@/lib/cloudinary';
 import { pickFromGallery } from '@/lib/image';
 import {
   clearOwnerPhoto,
@@ -73,6 +76,7 @@ export default function OwnerProfileScreen() {
   const [viewerUri, setViewerUri] = useState<string | null>(null);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('Owner');
+  const uploadProgress = useUploadProgress();
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -105,14 +109,17 @@ export default function OwnerProfileScreen() {
 
   async function applyPhoto(uri: string) {
     setBusy(true);
+    uploadProgress.begin({ subtitle: 'Uploading profile photo' });
     try {
-      const url = await saveOwnerPhoto(uri);
+      const url = await saveOwnerPhoto(uri, uploadProgress.uploadOptionsFor(0));
       setProfile((p) => ({ ...p, photoUri: url }));
       showToast('Profile photo updated');
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Could not update photo');
+      if (e instanceof UploadAbortedError) showToast('Upload cancelled');
+      else showToast(e instanceof Error ? e.message : 'Could not update photo');
     } finally {
       setBusy(false);
+      uploadProgress.end();
     }
   }
 
@@ -447,6 +454,11 @@ export default function OwnerProfileScreen() {
             }
           })();
         }}
+      />
+
+      <UploadProgressDialog
+        progress={uploadProgress.progress}
+        onCancel={uploadProgress.cancel}
       />
     </SafeAreaView>
   );

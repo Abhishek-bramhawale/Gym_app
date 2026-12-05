@@ -27,6 +27,8 @@ import {
   durationMonthsFromPrior,
   endDateFromStart,
   fetchMemberPayments,
+  fetchPaymentById,
+  updateSimplePaymentRecord,
 } from '@/lib/queries/member-payments';
 import { fetchActivePlans } from '@/lib/queries/plans';
 import { useAppTheme } from '@/lib/theme-context';
@@ -43,16 +45,27 @@ function toISODate(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+function modeFromPayment(raw: string | null | undefined): (typeof MODES)[number] {
+  return (raw ?? '').toLowerCase() === 'cash' ? 'Cash' : 'UPI';
+}
+
 export default function AddPaymentScreen() {
-  const { memberId: paramMemberId } = useLocalSearchParams<{ memberId?: string }>();
-  const lockedMemberId = typeof paramMemberId === 'string' && paramMemberId ? paramMemberId : null;
+  const { memberId: paramMemberId, paymentId: paramPaymentId } = useLocalSearchParams<{
+    memberId?: string;
+    paymentId?: string;
+  }>();
+  const paymentId =
+    typeof paramPaymentId === 'string' && paramPaymentId ? paramPaymentId : null;
+  const isEditing = !!paymentId;
+  const paramLockedMemberId =
+    typeof paramMemberId === 'string' && paramMemberId ? paramMemberId : null;
 
   const router = useRouter();
   const queryClient = useQueryClient();
   const { colors } = useAppTheme();
   const showToast = useUiStore((s) => s.showToast);
 
-  const [pickedMemberId, setPickedMemberId] = useState<string | null>(lockedMemberId);
+  const [pickedMemberId, setPickedMemberId] = useState<string | null>(paramLockedMemberId);
   const [memberSearch, setMemberSearch] = useState('');
   const [months, setMonths] = useState(1);
   const [amountPaid, setAmountPaid] = useState('');
@@ -65,6 +78,16 @@ export default function AddPaymentScreen() {
   const [saving, setSaving] = useState(false);
   const [startReady, setStartReady] = useState(false);
   const [monthsReady, setMonthsReady] = useState(false);
+  const [editHydrated, setEditHydrated] = useState(false);
+
+  const { data: existingPayment, isLoading: paymentLoading } = useQuery({
+    queryKey: ['payment-detail', paymentId],
+    queryFn: () => fetchPaymentById(paymentId!),
+    enabled: isEditing,
+  });
+
+  const lockedMemberId =
+    paramLockedMemberId ?? (isEditing ? existingPayment?.member_id ?? null : null);
 
   const memberId = lockedMemberId ?? pickedMemberId;
 
@@ -77,7 +100,7 @@ export default function AddPaymentScreen() {
   const { data: allMembers = [], isLoading: membersLoading } = useQuery({
     queryKey: ['members-enriched'],
     queryFn: fetchEnrichedMembers,
-    enabled: !lockedMemberId,
+    enabled: !lockedMemberId && !isEditing,
   });
 
   const { data: plans = [] } = useQuery({
@@ -95,14 +118,18 @@ export default function AddPaymentScreen() {
   const { data: payments = [], isLoading: paymentsLoading } = useQuery({
     queryKey: ['member-payments', memberId],
     queryFn: () => fetchMemberPayments(memberId!),
-    enabled: !!memberId,
+    enabled: !!memberId && !isEditing,
   });
 
   const monthOptions = useMemo(() => {
     const fromPlans = plans.map((p) => p.duration_months).filter((n) => n > 0);
-    const set = new Set([...fromPlans, ...FALLBACK_MONTHS]);
+    const editMonths =
+      existingPayment?.duration_months && existingPayment.duration_months > 0
+        ? [existingPayment.duration_months]
+        : [];
+    const set = new Set([...fromPlans, ...FALLBACK_MONTHS, ...editMonths]);
     return [...set].sort((a, b) => a - b);
-  }, [plans]);
+  }, [plans, existingPayment?.duration_months]);
 
   const selectedPlan = useMemo(
     () => plans.find((p) => p.duration_months === months) ?? null,
@@ -111,16 +138,48 @@ export default function AddPaymentScreen() {
 
   const endDate = endDateFromStart(startDate, months);
 
-  useEffect(() => {
-    setStartReady(false);
-    setMonthsReady(false);
-  }, [memberId]);
+  const displayMemberInfo = displayMember
+    ? {
+        full_name: displayMember.full_name,
+        photo_url: displayMember.photo_url,
+      }
+    : existingPayment
+      ? {
+          full_name: existingPayment.member.full_name,
+          photo_url: existingPayment.member.photo_url,
+        }
+      : null;
 
   useEffect(() => {
-    if (!memberId || startReady || paymentsLoading || detailLoading) return;
+    if (isEditing) return;
+    setStartReady(false);
+    setMonthsReady(false);
+  }, [memberId, isEditing]);
+
+  useEffect(() => {
+    if (!isEditing || !existingPayment || editHydrated) return;
+    setPickedMemberId(existingPayment.member_id);
+    const duration =
+      existingPayment.duration_months && existingPayment.duration_months > 0
+        ? existingPayment.duration_months
+        : 1;
+    setMonths(duration);
+    setAmountPaid(String(existingPayment.amount_paid));
+    setStartDate(existingPayment.start_date || todayIST());
+    setPaymentDate(existingPayment.payment_date || todayIST());
+    setMode(modeFromPayment(existingPayment.payment_mode));
+    setNote(existingPayment.notes ?? '');
+    setStartReady(true);
+    setMonthsReady(true);
+    setEditHydrated(true);
+  }, [isEditing, existingPayment, editHydrated]);
+
+  useEffect(() => {
+    if (isEditing || !memberId || startReady || paymentsLoading || detailLoading) return;
     setStartDate(defaultStartDate(memberDetail?.joining_date ?? null, payments));
     setStartReady(true);
   }, [
+    isEditing,
     memberId,
     payments,
     paymentsLoading,
@@ -130,20 +189,20 @@ export default function AddPaymentScreen() {
   ]);
 
   useEffect(() => {
-    if (!memberId || monthsReady || paymentsLoading) return;
+    if (isEditing || !memberId || monthsReady || paymentsLoading) return;
     const prior = durationMonthsFromPrior(payments);
     const next = monthOptions.includes(prior) ? prior : monthOptions[0] ?? 1;
     setMonths(next);
     setMonthsReady(true);
-  }, [memberId, payments, paymentsLoading, monthsReady, monthOptions]);
+  }, [isEditing, memberId, payments, paymentsLoading, monthsReady, monthOptions]);
 
-  // Autofill amount when months / plan changes
+  // Autofill amount when months / plan changes (create only — edit keeps saved amount until user picks months)
   useEffect(() => {
-    if (!monthsReady) return;
+    if (isEditing || !monthsReady) return;
     if (selectedPlan) {
       setAmountPaid(String(selectedPlan.price_without_trainer));
     }
-  }, [selectedPlan, monthsReady, months]);
+  }, [isEditing, selectedPlan, monthsReady, months]);
 
   const filteredMembers = useMemo(() => {
     const q = memberSearch.trim().toLowerCase();
@@ -174,26 +233,47 @@ export default function AddPaymentScreen() {
 
     setSaving(true);
     try {
-      await createSimplePaymentRecord({
-        member_id: memberId,
-        amount_paid: paid,
-        start_date: startDate,
-        end_date: endDate,
-        duration_months: months,
-        payment_mode: mode.toLowerCase(),
-        payment_date: paymentDate,
-        notes: note,
-      });
-      await queryClient.invalidateQueries({ queryKey: ['member-payments', memberId] });
-      await queryClient.invalidateQueries({ queryKey: ['member-detail', memberId] });
-      await queryClient.invalidateQueries({ queryKey: ['members-enriched'] });
-      await queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
-      await queryClient.invalidateQueries({ queryKey: ['payments-recent'] });
-      showToast('Payment saved');
-      router.replace({
-        pathname: '/member/[id]',
-        params: { id: memberId, tab: 'Payments' },
-      });
+      if (isEditing && paymentId) {
+        await updateSimplePaymentRecord({
+          id: paymentId,
+          amount_paid: paid,
+          start_date: startDate,
+          end_date: endDate,
+          duration_months: months,
+          payment_mode: mode.toLowerCase(),
+          payment_date: paymentDate,
+          notes: note,
+        });
+        await queryClient.invalidateQueries({ queryKey: ['payment-detail', paymentId] });
+        await queryClient.invalidateQueries({ queryKey: ['member-payments', memberId] });
+        await queryClient.invalidateQueries({ queryKey: ['member-detail', memberId] });
+        await queryClient.invalidateQueries({ queryKey: ['members-enriched'] });
+        await queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
+        await queryClient.invalidateQueries({ queryKey: ['payments-recent'] });
+        showToast('Payment updated');
+        router.replace(`/receipt/${paymentId}` as `/receipt/${string}`);
+      } else {
+        await createSimplePaymentRecord({
+          member_id: memberId,
+          amount_paid: paid,
+          start_date: startDate,
+          end_date: endDate,
+          duration_months: months,
+          payment_mode: mode.toLowerCase(),
+          payment_date: paymentDate,
+          notes: note,
+        });
+        await queryClient.invalidateQueries({ queryKey: ['member-payments', memberId] });
+        await queryClient.invalidateQueries({ queryKey: ['member-detail', memberId] });
+        await queryClient.invalidateQueries({ queryKey: ['members-enriched'] });
+        await queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
+        await queryClient.invalidateQueries({ queryKey: ['payments-recent'] });
+        showToast('Payment saved');
+        router.replace({
+          pathname: '/member/[id]',
+          params: { id: memberId, tab: 'Payments' },
+        });
+      }
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Save failed');
     } finally {
@@ -201,7 +281,10 @@ export default function AddPaymentScreen() {
     }
   }
 
-  if (lockedMemberId && detailLoading) {
+  if (
+    (isEditing && (paymentLoading || (!!existingPayment && !editHydrated))) ||
+    (lockedMemberId && detailLoading && !isEditing)
+  ) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
         <FormPageSkeleton />
@@ -209,7 +292,15 @@ export default function AddPaymentScreen() {
     );
   }
 
-  if (lockedMemberId && !memberDetail) {
+  if (isEditing && !existingPayment) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ fontFamily: 'Poppins_500Medium', color: colors.primary }}>Payment not found</Text>
+      </SafeAreaView>
+    );
+  }
+
+  if (lockedMemberId && !memberDetail && !isEditing) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ fontFamily: 'Poppins_500Medium', color: colors.primary }}>Member not found</Text>
@@ -217,7 +308,7 @@ export default function AddPaymentScreen() {
     );
   }
 
-  const showPicker = !lockedMemberId && !pickedMemberId;
+  const showPicker = !isEditing && !lockedMemberId && !pickedMemberId;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
@@ -252,7 +343,7 @@ export default function AddPaymentScreen() {
           <Ionicons name="arrow-back" size={20} color={colors.text} />
         </Pressable>
         <Text style={{ flex: 1, fontFamily: 'Poppins_700Bold', fontSize: 20, color: colors.text }}>
-          Add Payment
+          {isEditing ? 'Edit Payment' : 'Add Payment'}
         </Text>
       </View>
 
@@ -340,7 +431,7 @@ export default function AddPaymentScreen() {
           showsVerticalScrollIndicator={false}
         >
           {/* Compact member */}
-          {displayMember ? (
+          {displayMemberInfo ? (
             <View
               style={{
                 flexDirection: 'row',
@@ -354,17 +445,17 @@ export default function AddPaymentScreen() {
               }}
             >
               <MemberAvatar
-                name={displayMember.full_name}
-                uri={displayMember.photo_url}
+                name={displayMemberInfo.full_name}
+                uri={displayMemberInfo.photo_url}
                 size={40}
               />
               <Text
                 style={{ flex: 1, fontFamily: 'Poppins_600SemiBold', fontSize: 15, color: colors.text }}
                 numberOfLines={1}
               >
-                {displayMember.full_name}
+                {displayMemberInfo.full_name}
               </Text>
-              {!lockedMemberId ? (
+              {!lockedMemberId && !isEditing ? (
                 <Pressable onPress={() => setPickedMemberId(null)} hitSlop={8}>
                   <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 12, color: colors.primary }}>
                     Change
@@ -552,7 +643,7 @@ export default function AddPaymentScreen() {
               <ActivityIndicator color="#FFFFFF" />
             ) : (
               <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 15, color: '#FFFFFF' }}>
-                Save Payment
+                {isEditing ? 'Update Payment' : 'Save Payment'}
               </Text>
             )}
           </Pressable>

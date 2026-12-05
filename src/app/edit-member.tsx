@@ -16,6 +16,8 @@ import { z } from 'zod';
 import { SquareCameraModal } from '@/components/add-member/square-camera-modal';
 import { StepIndicator } from '@/components/add-member/step-indicator';
 import { ProfilePhotoViewer } from '@/components/member/profile-photo-viewer';
+import { UploadProgressDialog } from '@/components/ui/upload-progress-dialog';
+import { useUploadProgress } from '@/hooks/use-upload-progress';
 import { formatINR } from '@/lib/format';
 import { pickFromGallery } from '@/lib/image';
 import { formatDayMonth, todayIST } from '@/lib/ist';
@@ -69,6 +71,7 @@ export default function EditMemberScreen() {
   const [withTrainer, setWithTrainer] = useState(false);
   const [amountPaid, setAmountPaid] = useState('0');
   const [saving, setSaving] = useState(false);
+  const uploadProgress = useUploadProgress();
   const [hydrated, setHydrated] = useState(false);
 
   const form = useForm<DetailsForm>({
@@ -241,7 +244,15 @@ export default function EditMemberScreen() {
     }
 
     const values = form.getValues();
+    const isLocalPhoto =
+      !!photoUri &&
+      (photoUri.startsWith('file:') ||
+        photoUri.startsWith('content:') ||
+        (!photoUri.startsWith('http://') && !photoUri.startsWith('https://')));
     setSaving(true);
+    if (isLocalPhoto) {
+      uploadProgress.begin({ subtitle: 'Uploading profile photo' });
+    }
     try {
       await updateMemberProfile({
         id,
@@ -260,6 +271,7 @@ export default function EditMemberScreen() {
         amount_paid: paid,
         latestPaymentId: member?.latest_payment?.id ?? null,
         latestStartDate: member?.latest_payment?.start_date ?? values.joining_date,
+        photoUpload: isLocalPhoto ? uploadProgress.uploadOptionsFor(0) : undefined,
       });
 
       await queryClient.invalidateQueries({ queryKey: ['member-detail', id] });
@@ -272,6 +284,7 @@ export default function EditMemberScreen() {
       showToast(e instanceof Error ? e.message : 'Could not save changes');
     } finally {
       setSaving(false);
+      uploadProgress.end();
     }
   }
 
@@ -1138,6 +1151,11 @@ export default function EditMemberScreen() {
           setPhotoUri(null);
           setPhotoViewerOpen(false);
         }}
+      />
+
+      <UploadProgressDialog
+        progress={uploadProgress.progress}
+        onCancel={uploadProgress.cancel}
       />
     </SafeAreaView>
   );

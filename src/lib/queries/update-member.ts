@@ -1,4 +1,5 @@
 import { addMonthsISO } from '@/lib/add-days';
+import type { UploadOptions } from '@/lib/cloudinary';
 import { supabase } from '@/lib/supabase';
 import { uploadMemberAvatar } from '@/lib/upload-avatar';
 import type { PlanRow } from '@/types/plans';
@@ -28,6 +29,7 @@ export type UpdateMemberInput = {
   amount_paid: number;
   latestPaymentId: string | null;
   latestStartDate: string | null;
+  photoUpload?: UploadOptions;
 };
 
 export async function updateMemberProfile(input: UpdateMemberInput): Promise<void> {
@@ -46,7 +48,7 @@ export async function updateMemberProfile(input: UpdateMemberInput): Promise<voi
     input.photoUri.startsWith('content:') ||
     (!input.photoUri.startsWith('http://') && !input.photoUri.startsWith('https://'))
   ) {
-    nextPhotoUrl = await uploadMemberAvatar(input.id, input.photoUri);
+    nextPhotoUrl = await uploadMemberAvatar(input.id, input.photoUri, input.photoUpload);
     if (input.previousPhotoUrl && input.previousPhotoUrl !== nextPhotoUrl) {
       const path = avatarStoragePath(input.previousPhotoUrl);
       if (path) {

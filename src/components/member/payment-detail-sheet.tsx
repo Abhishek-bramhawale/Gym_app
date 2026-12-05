@@ -111,6 +111,7 @@ export function PaymentDetailSheet({ visible, payment, member, onClose, onDelete
   const validTill = payment.end_date ? formatDayMonth(payment.end_date) : '—';
 
   function confirmDelete() {
+    const paymentId = payment.id;
     Alert.alert(
       'Delete payment?',
       'This permanently removes this payment record. Receipt number will not be reused.',
@@ -120,7 +121,7 @@ export function PaymentDetailSheet({ visible, payment, member, onClose, onDelete
           text: 'Delete',
           style: 'destructive',
           onPress: () => {
-            onDelete(payment.id);
+            onDelete(paymentId);
             onClose();
           },
         },
@@ -207,24 +208,50 @@ export function PaymentDetailSheet({ visible, payment, member, onClose, onDelete
           </PressableHighlight>
         </View>
 
-        <PressableHighlight
-          onPress={confirmDelete}
-          radius={999}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 8,
-            backgroundColor: colors.elevated,
-            paddingVertical: 13,
-            marginBottom: 10,
-          }}
-        >
-          <Ionicons name="trash-outline" size={18} color={colors.primary} />
-          <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 14, color: colors.primary }}>
-            Delete payment
-          </Text>
-        </PressableHighlight>
+        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
+          <PressableHighlight
+            onPress={() => {
+              onClose();
+              router.push(
+                `/add-payment?paymentId=${payment.id}&memberId=${member.id}` as `/add-payment?paymentId=${string}&memberId=${string}`
+              );
+            }}
+            radius={999}
+            style={{
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              backgroundColor: colors.elevated,
+              paddingVertical: 13,
+            }}
+          >
+            <Ionicons name="create-outline" size={18} color={colors.text} />
+            <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 14, color: colors.text }}>
+              Edit
+            </Text>
+          </PressableHighlight>
+
+          <PressableHighlight
+            onPress={confirmDelete}
+            radius={999}
+            style={{
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              backgroundColor: colors.elevated,
+              paddingVertical: 13,
+            }}
+          >
+            <Ionicons name="trash-outline" size={18} color={colors.primary} />
+            <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 14, color: colors.primary }}>
+              Delete
+            </Text>
+          </PressableHighlight>
+        </View>
 
         <PressableHighlight
           onPress={onClose}

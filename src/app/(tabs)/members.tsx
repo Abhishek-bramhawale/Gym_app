@@ -169,16 +169,29 @@ export default function MembersScreen() {
         <View className="mb-3 flex-row items-center gap-2">
           <View
             className="h-12 flex-1 flex-row items-center rounded-2xl px-3"
-            style={{ backgroundColor: colors.card }}
+            style={{ backgroundColor: colors.card, overflow: 'hidden' }}
           >
             <Ionicons name="search" size={18} color={colors.muted} />
             <TextInput
               className="ml-2 flex-1 text-sm"
-              style={{ fontFamily: 'Poppins_400Regular', color: colors.text }}
+              style={{
+                height: 48,
+                fontFamily: 'Poppins_400Regular',
+                color: colors.text,
+                paddingVertical: 0,
+                paddingHorizontal: 0,
+                margin: 0,
+                textAlignVertical: 'center',
+                includeFontPadding: false,
+              }}
               placeholder="Search by name or phone"
               placeholderTextColor={colors.muted}
               value={search}
               onChangeText={setSearch}
+              scrollEnabled={false}
+              multiline={false}
+              numberOfLines={1}
+              underlineColorAndroid="transparent"
             />
           </View>
           <PressableHighlight

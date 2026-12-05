@@ -280,7 +280,12 @@ export default function HomeScreen() {
               data.expiringSoon.map((member) => (
                 <PressableHighlight
                   key={member.id}
-                  onPress={() => router.push(`/member/${member.id}` as `/member/${string}`)}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/member/[id]',
+                      params: { id: member.id, tab: 'Payments' },
+                    })
+                  }
                   radius={24}
                   style={{
                     marginBottom: 8,

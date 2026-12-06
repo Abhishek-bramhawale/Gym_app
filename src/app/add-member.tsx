@@ -80,6 +80,7 @@ export default function AddMemberScreen() {
   const [showDobPicker, setShowDobPicker] = useState(false);
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [withTrainer, setWithTrainer] = useState(false);
+  const [amountPaid, setAmountPaid] = useState('');
   const [paid, setPaid] = useState(false);
   const [saving, setSaving] = useState(false);
   const uploadProgress = useUploadProgress();
@@ -217,11 +218,28 @@ export default function AddMemberScreen() {
     [plans, selectedPlanId]
   );
 
-  const planPrice = selectedPlan
+  const catalogPrice = selectedPlan
     ? withTrainer
       ? selectedPlan.price_with_trainer
       : selectedPlan.price_without_trainer
     : 0;
+  const chargeAmount = Math.max(0, Number(amountPaid) || 0) || catalogPrice;
+
+  function applyCatalogAmount(plan: PlanRow, trainer: boolean) {
+    const price = trainer ? plan.price_with_trainer : plan.price_without_trainer;
+    setAmountPaid(String(Math.round(Number(price))));
+  }
+
+  function selectPlan(planId: string) {
+    setSelectedPlanId(planId);
+    const plan = plans.find((p) => p.id === planId);
+    if (plan) applyCatalogAmount(plan, withTrainer);
+  }
+
+  function toggleTrainer(next: boolean) {
+    setWithTrainer(next);
+    if (selectedPlan) applyCatalogAmount(selectedPlan, next);
+  }
 
   async function onGallery() {
     const uri = await pickFromGallery();
@@ -265,6 +283,12 @@ export default function AddMemberScreen() {
       return;
     }
 
+    const payAmount = Math.max(0, Number(amountPaid) || 0);
+    if (paid && payAmount <= 0) {
+      showToast('Enter amount paid');
+      return;
+    }
+
     const values = form.getValues();
     setSaving(true);
     if (photoUri) {
@@ -287,15 +311,12 @@ export default function AddMemberScreen() {
       });
 
       if (paid) {
-        const planPrice = withTrainer
-          ? selectedPlan.price_with_trainer
-          : selectedPlan.price_without_trainer;
         await createPaymentRecord({
           member_id: memberId,
           plan: selectedPlan,
           with_trainer: withTrainer,
           start_date: values.joining_date,
-          amount_paid: planPrice,
+          amount_paid: payAmount,
           payment_mode: 'upi',
           payment_date: values.joining_date,
         });
@@ -785,7 +806,7 @@ export default function AddMemberScreen() {
                 return (
                   <Pressable
                     key={plan.id}
-                    onPress={() => setSelectedPlanId(plan.id)}
+                    onPress={() => selectPlan(plan.id)}
                     className={`relative mb-3 rounded-2xl bg-white p-4 dark:bg-dark-card ${
                       selected ? 'border-2' : 'border border-transparent'
                     }`}
@@ -806,14 +827,45 @@ export default function AddMemberScreen() {
                       >
                         {plan.duration_months} Month{plan.duration_months > 1 ? 's' : ''}
                       </Text>
-                      <Text
-                        className="text-base text-app-text dark:text-white"
-                        style={{ fontFamily: 'Poppins_700Bold' }}
-                      >
-                        {formatINR(price)}
-                      </Text>
+                      {selected ? (
+                        <View className="flex-row items-center" style={{ gap: 4 }}>
+                          <Text
+                            className="text-base text-app-text dark:text-white"
+                            style={{ fontFamily: 'Poppins_700Bold' }}
+                          >
+                            ₹
+                          </Text>
+                          <TextInput
+                            value={amountPaid}
+                            onChangeText={setAmountPaid}
+                            keyboardType="numeric"
+                            placeholder={String(Math.round(Number(price)))}
+                            placeholderTextColor={colors.muted}
+                            onPressIn={(e) => e.stopPropagation?.()}
+                            style={{
+                              minWidth: 40,
+                              maxWidth: 90,
+                              paddingVertical: 0,
+                              paddingHorizontal: 0,
+                              margin: 0,
+                              fontFamily: 'Poppins_700Bold',
+                              fontSize: 16,
+                              color: colors.text,
+                              textAlign: 'left',
+                            }}
+                          />
+                          <Ionicons name="pencil" size={15} color={colors.primary} />
+                        </View>
+                      ) : (
+                        <Text
+                          className="text-base text-app-text dark:text-white"
+                          style={{ fontFamily: 'Poppins_700Bold' }}
+                        >
+                          {formatINR(price)}
+                        </Text>
+                      )}
                     </View>
-                    {plan.duration_months === 1 || plan.duration_months === 3 ? (
+                    {plan.duration_months === 1 ? (
                       <Text
                         className="mt-1 text-xs"
                         style={{ fontFamily: 'Poppins_400Regular', color: colors.primary }}
@@ -841,7 +893,7 @@ export default function AddMemberScreen() {
                 ) : null}
                 <Switch
                   value={withTrainer}
-                  onValueChange={setWithTrainer}
+                  onValueChange={toggleTrainer}
                   trackColor={{ false: '#3A3A3A', true: colors.primary }}
                   thumbColor="#FFFFFF"
                 />
@@ -938,10 +990,10 @@ export default function AddMemberScreen() {
               </View>
               <View className="flex-row justify-between">
                 <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_700Bold' }}>
-                  Plan price
+                  Amount
                 </Text>
                 <Text style={{ fontFamily: 'Poppins_700Bold', color: colors.primary }}>
-                  {formatINR(planPrice)}
+                  {formatINR(chargeAmount)}
                 </Text>
               </View>
               {!paid ? (

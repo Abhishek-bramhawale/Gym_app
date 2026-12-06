@@ -213,12 +213,29 @@ export default function EditMemberScreen() {
     [plans, selectedPlanId]
   );
 
-  const total = selectedPlan
+  const catalogPrice = selectedPlan
     ? withTrainer
       ? selectedPlan.price_with_trainer
       : selectedPlan.price_without_trainer
     : 0;
   const paid = Math.max(0, Number(amountPaid) || 0);
+  const total = paid > 0 ? paid : catalogPrice;
+
+  function applyCatalogAmount(plan: PlanRow, trainer: boolean) {
+    const price = trainer ? plan.price_with_trainer : plan.price_without_trainer;
+    setAmountPaid(String(Math.round(Number(price))));
+  }
+
+  function selectPlan(planId: string) {
+    setSelectedPlanId(planId);
+    const plan = plans.find((p) => p.id === planId);
+    if (plan) applyCatalogAmount(plan, withTrainer);
+  }
+
+  function toggleTrainer(next: boolean) {
+    setWithTrainer(next);
+    if (selectedPlan) applyCatalogAmount(selectedPlan, next);
+  }
 
   async function onGallery() {
     const uri = await pickFromGallery();
@@ -250,6 +267,12 @@ export default function EditMemberScreen() {
     }
 
     const values = form.getValues();
+    const payAmount = paid || catalogPrice;
+    if (isPaid && payAmount <= 0) {
+      showToast('Enter amount paid');
+      return;
+    }
+
     const isLocalPhoto =
       !!photoUri &&
       (photoUri.startsWith('file:') ||
@@ -276,17 +299,13 @@ export default function EditMemberScreen() {
         previousPhotoUrl,
         plan: selectedPlan,
         with_trainer: withTrainer,
-        amount_paid: isPaid ? paid : 0,
+        amount_paid: isPaid ? payAmount : 0,
         latestPaymentId,
         latestStartDate: member?.latest_payment?.start_date ?? values.joining_date,
         photoUpload: isLocalPhoto ? uploadProgress.uploadOptionsFor(0) : undefined,
       });
 
       if (isPaid && selectedPlan && !latestPaymentId) {
-        const planTotal = withTrainer
-          ? selectedPlan.price_with_trainer
-          : selectedPlan.price_without_trainer;
-        const payAmount = paid || planTotal;
         await createPaymentRecord({
           member_id: id,
           plan: selectedPlan,
@@ -998,7 +1017,7 @@ export default function EditMemberScreen() {
                 return (
                   <Pressable
                     key={plan.id}
-                    onPress={() => setSelectedPlanId(plan.id)}
+                    onPress={() => selectPlan(plan.id)}
                     style={{
                       position: 'relative',
                       marginBottom: 12,
@@ -1036,9 +1055,37 @@ export default function EditMemberScreen() {
                       <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 16, color: colors.text }}>
                         {plan.duration_months} Month{plan.duration_months > 1 ? 's' : ''}
                       </Text>
-                      <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 16, color: colors.text }}>
-                        {formatINR(price)}
-                      </Text>
+                      {selected ? (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                          <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 16, color: colors.text }}>
+                            ₹
+                          </Text>
+                          <TextInput
+                            value={amountPaid}
+                            onChangeText={setAmountPaid}
+                            keyboardType="numeric"
+                            placeholder={String(Math.round(Number(price)))}
+                            placeholderTextColor={colors.muted}
+                            onPressIn={(e) => e.stopPropagation?.()}
+                            style={{
+                              minWidth: 40,
+                              maxWidth: 90,
+                              paddingVertical: 0,
+                              paddingHorizontal: 0,
+                              margin: 0,
+                              fontFamily: 'Poppins_700Bold',
+                              fontSize: 16,
+                              color: colors.text,
+                              textAlign: 'left',
+                            }}
+                          />
+                          <Ionicons name="pencil" size={15} color={colors.primary} />
+                        </View>
+                      ) : (
+                        <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 16, color: colors.text }}>
+                          {formatINR(price)}
+                        </Text>
+                      )}
                     </View>
                   </Pressable>
                 );
@@ -1071,7 +1118,7 @@ export default function EditMemberScreen() {
                 ) : null}
                 <Switch
                   value={withTrainer}
-                  onValueChange={setWithTrainer}
+                  onValueChange={toggleTrainer}
                   trackColor={{ false: '#3A3A3A', true: colors.primary }}
                   thumbColor="#FFFFFF"
                 />
@@ -1121,8 +1168,8 @@ export default function EditMemberScreen() {
               onPress={() => {
                 setIsPaid((v) => {
                   const next = !v;
-                  if (next && (!amountPaid || amountPaid === '0') && total > 0) {
-                    setAmountPaid(String(total));
+                  if (next && (!amountPaid || amountPaid === '0') && catalogPrice > 0) {
+                    setAmountPaid(String(Math.round(catalogPrice)));
                   }
                   return next;
                 });
@@ -1213,25 +1260,6 @@ export default function EditMemberScreen() {
               </View>
             </View>
 
-            {isPaid ? (
-              <>
-                <FieldLabel required>Amount paid</FieldLabel>
-                <TextInput
-                  style={{
-                    ...fieldBg,
-                    marginBottom: 8,
-                    fontFamily: 'Poppins_500Medium',
-                    fontSize: 16,
-                    color: colors.text,
-                  }}
-                  keyboardType="numeric"
-                  value={amountPaid}
-                  onChangeText={setAmountPaid}
-                  placeholder="0"
-                  placeholderTextColor={colors.muted}
-                />
-              </>
-            ) : null}
             <View style={{ marginBottom: 20 }} />
 
             <Pressable

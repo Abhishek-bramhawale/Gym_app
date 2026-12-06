@@ -42,22 +42,22 @@ export default function BackupExportScreen() {
   }[] = [
     {
       key: 'members',
-      title: 'Export Members (CSV)',
-      subtitle: 'All columns from the members table',
+      title: 'Export Members',
+      subtitle: 'Download all member details as a spreadsheet',
       icon: 'people-outline',
       onPress: () => void run('members', exportMembersCsv),
     },
     {
       key: 'payments',
-      title: 'Export Payments (CSV)',
-      subtitle: 'All columns from the payments table',
+      title: 'Export Payments',
+      subtitle: 'Download all payment records as a spreadsheet',
       icon: 'card-outline',
       onPress: () => void run('payments', exportPaymentsCsv),
     },
     {
       key: 'photos',
-      title: 'Export Transformation Photos (CSV)',
-      subtitle: 'Metadata only — member, public id, taken_at',
+      title: 'Export Photos',
+      subtitle: 'Download transformation photo records as a spreadsheet',
       icon: 'images-outline',
       onPress: () => void run('photos', exportTransformationPhotosCsv),
     },
@@ -101,8 +101,7 @@ export default function BackupExportScreen() {
             marginBottom: 16,
           }}
         >
-          Manual on-demand CSV export for the owner. Weekly automated database backups run via
-          GitHub Actions (Sundays) and land in private Supabase Storage.
+          Download your gym data anytime. Automatic backups also run every Sunday.
         </Text>
 
         <View style={{ backgroundColor: colors.card, borderRadius: 24, overflow: 'hidden' }}>

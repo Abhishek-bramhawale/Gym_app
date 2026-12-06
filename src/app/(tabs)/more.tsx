@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SettingsRow } from '@/components/more/settings-row';
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
+import { useFloatingTabBarClearance } from '@/lib/floating-tab-bar';
 import { loadGymProfile } from '@/lib/settings-storage';
 import { supabase } from '@/lib/supabase';
 import { useAppTheme } from '@/lib/theme-context';
@@ -15,6 +16,7 @@ import { getPreset } from '@/lib/theme-presets';
 export default function MoreScreen() {
   const router = useRouter();
   const { colors, presetId, mode } = useAppTheme();
+  const listBottomPad = useFloatingTabBarClearance(8);
   const [gymName, setGymName] = useState('HI-FI FITNESS');
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
 
@@ -41,7 +43,7 @@ export default function MoreScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: listBottomPad }}
         showsVerticalScrollIndicator={false}
       >
         <Text

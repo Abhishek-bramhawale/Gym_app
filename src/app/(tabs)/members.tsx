@@ -6,22 +6,23 @@ import { FlatList, Pressable, RefreshControl, Text, TextInput, View } from 'reac
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
-  ALPHABET_INDEX_GUTTER_COLLAPSED,
-  ALPHABET_INDEX_GUTTER_EXPANDED,
-  AlphabetIndex,
-  alphabetOrder,
-  buildLetterIndex,
-  resolveLetterIndex,
+    ALPHABET_INDEX_GUTTER_COLLAPSED,
+    ALPHABET_INDEX_GUTTER_EXPANDED,
+    AlphabetIndex,
+    alphabetOrder,
+    buildLetterIndex,
+    resolveLetterIndex,
 } from '@/components/members/alphabet-index';
 import {
-  DEFAULT_FILTERS,
-  FilterSortSheet,
-  type MemberFilters,
+    DEFAULT_FILTERS,
+    FilterSortSheet,
+    type MemberFilters,
 } from '@/components/members/filter-sort-sheet';
 import { MemberCard, MemberCardSkeleton } from '@/components/members/member-card';
 import { AppHeader } from '@/components/ui/app-header';
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { useListEndHaptic } from '@/hooks/use-list-end-haptic';
+import { useFloatingTabBarClearance } from '@/lib/floating-tab-bar';
 import { fetchEnrichedMembers } from '@/lib/queries/gym-data';
 import { useAppTheme } from '@/lib/theme-context';
 import type { MemberWithMembership } from '@/types/members';
@@ -112,6 +113,8 @@ export default function MembersScreen() {
   const [indexExpanded, setIndexExpanded] = useState(true);
   const listRef = useRef<FlatList<MemberWithMembership>>(null);
   const onListEndHaptic = useListEndHaptic();
+  // Scroll padding only — enough for last row to clear tabs, no gray band
+  const listBottomPad = useFloatingTabBarClearance(8);
 
   useFocusEffect(
     useCallback(() => {
@@ -353,7 +356,7 @@ export default function MembersScreen() {
                     ? ALPHABET_INDEX_GUTTER_EXPANDED
                     : ALPHABET_INDEX_GUTTER_COLLAPSED)
                 : 16,
-              paddingBottom: 120,
+              paddingBottom: listBottomPad,
             }}
             renderItem={({ item }) => <MemberCard member={item} />}
             onScroll={onListEndHaptic}

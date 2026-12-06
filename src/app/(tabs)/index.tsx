@@ -12,6 +12,7 @@ import { MemberAvatar } from '@/components/members/member-avatar';
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { HomeSkeleton } from '@/components/ui/skeleton';
 import { openWhatsApp } from '@/lib/contact';
+import { useFloatingTabBarClearance } from '@/lib/floating-tab-bar';
 import { formatINR } from '@/lib/format';
 import {
   fetchDashboardStats,
@@ -82,6 +83,7 @@ function StatCard({
 export default function HomeScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
+  const listBottomPad = useFloatingTabBarClearance(8);
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['dashboard-stats'],
@@ -140,7 +142,7 @@ export default function HomeScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={[]}>
       <ScrollView
         style={{ flex: 1, backgroundColor: colors.bg }}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: listBottomPad }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl

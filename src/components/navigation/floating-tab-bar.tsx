@@ -90,8 +90,16 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
   return (
     <View
       pointerEvents="box-none"
-      style={{ paddingBottom: Math.max(insets.bottom, 10) }}
-      className="absolute bottom-0 left-0 right-0 px-4"
+      style={{
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        paddingHorizontal: 16,
+        paddingBottom: Math.max(insets.bottom, 10),
+        zIndex: 100,
+        elevation: 100,
+      }}
     >
       <View className="h-[72px] justify-end">
         <View

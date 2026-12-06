@@ -143,6 +143,14 @@ export default function MoreScreen() {
             title="Backup & Export"
             subtitle="Download CSV of gym data"
             onPress={() => router.push('/backup-export')}
+          />
+          <SettingsRow
+            icon="speedometer"
+            iconColor="#FFFFFF"
+            iconBg="#6366F1"
+            title="Usage"
+            subtitle="Database, storage & Cloudinary"
+            onPress={() => router.push('/usage')}
             last
           />
         </View>

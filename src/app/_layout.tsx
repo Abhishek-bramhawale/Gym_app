@@ -199,6 +199,7 @@ function RootNavigator() {
           <Stack.Screen name="notifications" />
           <Stack.Screen name="notification-settings" />
           <Stack.Screen name="backup-export" />
+          <Stack.Screen name="usage" />
           <Stack.Screen name="whatsapp-templates" />
           <Stack.Screen name="plans-pricing" />
           <Stack.Screen name="edit-gym-profile" />

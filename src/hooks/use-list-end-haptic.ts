@@ -2,12 +2,12 @@ import * as Haptics from 'expo-haptics';
 import { useCallback, useRef } from 'react';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 
-const END_THRESHOLD = 12;
-const RESET_DISTANCE = 48;
+const END_THRESHOLD = 8;
+const RESET_DISTANCE = 80;
 
 /**
- * Fires a light haptic once when the list scroll reaches the bottom,
- * then arms again after the user scrolls back up.
+ * Fires a soft selection tick once when the list reaches the bottom,
+ * then arms again only after scrolling clearly away.
  */
 export function useListEndHaptic() {
   const atEndRef = useRef(false);
@@ -24,7 +24,7 @@ export function useListEndHaptic() {
     if (distanceFromEnd <= END_THRESHOLD) {
       if (!atEndRef.current) {
         atEndRef.current = true;
-        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        void Haptics.selectionAsync();
       }
       return;
     }

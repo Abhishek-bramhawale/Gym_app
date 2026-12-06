@@ -118,20 +118,21 @@ async function applyAndroidSplashNavBar(): Promise<NavBarSnapshot> {
   return snapshot;
 }
 
-async function restoreAndroidNavBar(snapshot: NavBarSnapshot) {
+async function restoreAndroidNavBar(_snapshot: NavBarSnapshot) {
   if (Platform.OS !== 'android') return;
   try {
     const bar = NavigationBar as typeof NavigationBar & {
       setBackgroundColorAsync?: (color: string) => Promise<void>;
       setButtonStyleAsync?: (style: string) => Promise<void>;
     };
-    if (snapshot.backgroundColor && typeof bar.setBackgroundColorAsync === 'function') {
-      await bar.setBackgroundColorAsync(snapshot.backgroundColor);
+    // Keep opaque black after splash — do not restore translucent contrast scrim
+    if (typeof bar.setBackgroundColorAsync === 'function') {
+      await bar.setBackgroundColorAsync('#000000');
     }
-    if (snapshot.buttonStyle && typeof bar.setButtonStyleAsync === 'function') {
-      await bar.setButtonStyleAsync(snapshot.buttonStyle);
+    if (typeof bar.setButtonStyleAsync === 'function') {
+      await bar.setButtonStyleAsync('light');
     }
-    NavigationBar.setStyle(snapshot.style ?? 'auto');
+    NavigationBar.setStyle('dark');
   } catch {
     // ignore
   }

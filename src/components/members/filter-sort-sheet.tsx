@@ -7,7 +7,7 @@ import { useAppTheme } from '@/lib/theme-context';
 const FILTER_SCROLL_MAX = Dimensions.get('window').height * 0.55;
 
 export type MemberFilters = {
-  status: 'all' | 'new' | 'active' | 'expired' | 'expiring';
+  status: 'all' | 'new' | 'active' | 'expired' | 'expiring' | 'paused';
   planMonths: number | null;
   batch: 'all' | 'Morning' | 'Evening';
   sortBy: 'name' | 'expiry' | 'joining';
@@ -167,8 +167,7 @@ export function FilterSortSheet({ visible, value, onChange, onApply, onClose }: 
           style={{
             marginBottom: 20,
             flexDirection: 'row',
-            flexWrap: 'nowrap',
-            justifyContent: 'space-between',
+            flexWrap: 'wrap',
             gap: 6,
           }}
         >
@@ -179,6 +178,7 @@ export function FilterSortSheet({ visible, value, onChange, onApply, onClose }: 
               ['active', 'Active'],
               ['expired', 'Expired'],
               ['expiring', 'Expiring'],
+              ['paused', 'Paused'],
             ] as const
           ).map(([key, label]) => (
             <Chip

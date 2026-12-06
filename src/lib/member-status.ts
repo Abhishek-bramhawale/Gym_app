@@ -50,10 +50,11 @@ export function enrichMembers(
   return members.map((member) => {
     const memberPayments = byMember.get(member.id) ?? [];
     const payment_count = memberPayments.length;
+    const membershipPaused = !!member.membership_paused;
 
     if (payment_count === 0) {
       const joining = member.joining_date ?? member.created_at.slice(0, 10);
-      const status: MemberStatus = isWithinNewMemberGrace(joining, today) ? 'new' : 'expired';
+      const baseStatus: MemberStatus = isWithinNewMemberGrace(joining, today) ? 'new' : 'expired';
       return {
         ...member,
         end_date: null,
@@ -61,7 +62,7 @@ export function enrichMembers(
         plan_name: member.intended_plan_name ?? null,
         duration_months: member.intended_duration_months ?? null,
         with_trainer: member.intended_with_trainer ?? false,
-        status,
+        status: membershipPaused ? 'paused' : baseStatus,
         days_to_expiry: null,
         payment_count: 0,
       };
@@ -69,8 +70,9 @@ export function enrichMembers(
 
     const latest = latestPlanPayment(memberPayments);
     const end_date = latest?.end_date ?? null;
-    const status = deriveStatus(end_date, today);
-    const days_to_expiry = end_date ? daysBetween(today, end_date) : null;
+    const status = membershipPaused ? ('paused' as const) : deriveStatus(end_date, today);
+    const days_to_expiry =
+      membershipPaused || !end_date ? null : daysBetween(today, end_date);
 
     return {
       ...member,
@@ -106,6 +108,12 @@ export function signedUpLabel(member: MemberWithMembership): string | null {
 }
 
 export function expiryCaption(member: MemberWithMembership): string {
+  if (member.status === 'paused') {
+    if (member.membership_pause_started_at) {
+      return `Paused since ${formatDayMonth(member.membership_pause_started_at)}`;
+    }
+    return 'Membership paused';
+  }
   if (member.status === 'new') return 'New member';
   if (member.payment_count === 0 && member.status === 'expired') {
     return 'No payment recorded';

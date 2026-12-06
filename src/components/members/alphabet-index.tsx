@@ -29,6 +29,11 @@ type Props = {
   onSelectLetter: (letter: string) => void;
   /** Fires when strip expands/collapses so the list can reclaim width. */
   onExpandedChange?: (expanded: boolean) => void;
+  /**
+   * Override bottom inset (px from screen/parent bottom).
+   * Default: clears the floating tab bar. Pass a small value on stack screens.
+   */
+  bottomInset?: number;
 };
 
 function letterAtY(y: number, height: number, letters: string[]): string {
@@ -39,10 +44,15 @@ function letterAtY(y: number, height: number, letters: string[]): string {
   return letters[idx]!;
 }
 
-export function AlphabetIndex({ activeLetters, onSelectLetter, onExpandedChange }: Props) {
+export function AlphabetIndex({
+  activeLetters,
+  onSelectLetter,
+  onExpandedChange,
+  bottomInset,
+}: Props) {
   const { colors, isDark } = useAppTheme();
-  // End the strip just above the floating tab bar (no parent margin / gray band)
-  const bottomClearance = useFloatingTabBarClearance(8);
+  const tabClearance = useFloatingTabBarClearance(8);
+  const bottomClearance = bottomInset ?? tabClearance;
   const [previewLetter, setPreviewLetter] = useState<string | null>(null);
   const previewY = useSharedValue(0);
   const previewOpacity = useSharedValue(0);

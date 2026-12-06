@@ -27,7 +27,7 @@ import { fetchEnrichedMembers } from '@/lib/queries/gym-data';
 import { useAppTheme } from '@/lib/theme-context';
 import type { MemberWithMembership } from '@/types/members';
 
-const STATUS_FILTERS = new Set(['active', 'expired', 'expiring', 'new']);
+const STATUS_FILTERS = new Set(['active', 'expired', 'expiring', 'new', 'paused']);
 
 const QUICK_CHIPS = [
   { key: 'all', label: 'All' },
@@ -35,6 +35,7 @@ const QUICK_CHIPS = [
   { key: 'active', label: 'Active' },
   { key: 'expired', label: 'Expired' },
   { key: 'expiring', label: 'Expiring' },
+  { key: 'paused', label: 'Paused' },
   { key: 'Morning', label: 'Morning' },
   { key: 'Evening', label: 'Evening' },
 ] as const;
@@ -296,7 +297,11 @@ export default function MembersScreen() {
                 onPress={() => {
                   setQuickChip(item.key);
                   const status =
-                    item.key === 'active' || item.key === 'expired' || item.key === 'expiring'
+                    item.key === 'active' ||
+                    item.key === 'expired' ||
+                    item.key === 'expiring' ||
+                    item.key === 'new' ||
+                    item.key === 'paused'
                       ? item.key
                       : 'all';
                   setAppliedFilters((prev) => ({ ...prev, status }));

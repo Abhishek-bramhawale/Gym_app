@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/logo.png",
     "scheme": "hifi-fitness",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/images/logo.png"
     },
@@ -34,6 +34,13 @@
           "image": "./assets/images/splash-black.png",
           "imageWidth": 1,
           "resizeMode": "contain"
+        }
+      ],
+      [
+        "expo-navigation-bar",
+        {
+          "enforceContrast": false,
+          "style": "dark"
         }
       ],
       "expo-font",

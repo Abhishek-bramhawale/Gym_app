@@ -11,6 +11,8 @@ export type MemberDetail = MemberWithMembership & {
   intended_plan_id: string | null;
   intended_with_trainer: boolean;
   reminders_paused: boolean;
+  membership_paused: boolean;
+  membership_pause_started_at: string | null;
   latest_payment: PaymentRow | null;
 };
 
@@ -18,7 +20,7 @@ export async function fetchMemberDetail(id: string): Promise<MemberDetail> {
   const { data: member, error } = await supabase
     .from('members')
     .select(
-      'id, full_name, phone, whatsapp, photo_url, batch, created_at, gender, dob, address, joining_date, intended_plan_id, intended_with_trainer, reminders_paused, plans:intended_plan_id(name, duration_months)'
+      'id, full_name, phone, whatsapp, photo_url, batch, created_at, gender, dob, address, joining_date, intended_plan_id, intended_with_trainer, reminders_paused, membership_paused, membership_pause_started_at, plans:intended_plan_id(name, duration_months)'
     )
     .eq('id', id)
     .single();
@@ -45,6 +47,10 @@ export async function fetchMemberDetail(id: string): Promise<MemberDetail> {
   const plan = Array.isArray(planRaw) ? planRaw[0] : planRaw;
 
   const remindersPaused = !!(member as { reminders_paused?: boolean }).reminders_paused;
+  const membershipPaused = !!(member as { membership_paused?: boolean }).membership_paused;
+  const pauseStartedAt =
+    (member as { membership_pause_started_at?: string | null }).membership_pause_started_at ??
+    null;
 
   const base: MemberRow = {
     id: member.id,
@@ -59,6 +65,8 @@ export async function fetchMemberDetail(id: string): Promise<MemberDetail> {
     intended_plan_name: plan?.name ?? null,
     intended_duration_months: plan?.duration_months ?? null,
     reminders_paused: remindersPaused,
+    membership_paused: membershipPaused,
+    membership_pause_started_at: pauseStartedAt,
   };
 
   const enriched = enrichMembers([base], paymentRows)[0];
@@ -77,7 +85,9 @@ export async function fetchMemberDetail(id: string): Promise<MemberDetail> {
     address: member.address ?? null,
     intended_plan_id: member.intended_plan_id ?? null,
     intended_with_trainer: !!member.intended_with_trainer,
-    reminders_paused: remindersPaused,
+    reminders_paused: remindersPaused || membershipPaused,
+    membership_paused: membershipPaused,
+    membership_pause_started_at: pauseStartedAt,
     latest_payment: latest
       ? { ...latest, due_amount: Number((latest as { due_amount?: number }).due_amount ?? 0) }
       : null,

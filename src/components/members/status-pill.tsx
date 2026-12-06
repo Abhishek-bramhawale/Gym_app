@@ -12,6 +12,7 @@ export function StatusPill({ status }: { status: MemberStatus }) {
     active: { color: colors.statusActive, label: 'Active' },
     expiring: { color: colors.statusExpiring, label: 'Expiring' },
     expired: { color: colors.statusExpired, label: 'Expired' },
+    paused: { color: '#7C6FDC', label: 'Paused' },
   } as const;
 
   const style = map[status];

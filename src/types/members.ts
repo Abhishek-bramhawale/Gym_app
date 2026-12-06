@@ -1,4 +1,4 @@
-export type MemberStatus = 'new' | 'active' | 'expiring' | 'expired' | 'none';
+export type MemberStatus = 'new' | 'active' | 'expiring' | 'expired' | 'paused' | 'none';
 
 export type MemberRow = {
   id: string;
@@ -15,6 +15,10 @@ export type MemberRow = {
   intended_duration_months?: number | null;
   /** Suppresses reminder/notification generation only — does not change status. */
   reminders_paused?: boolean;
+  /** Membership clock on hold; forces reminders_paused while true. */
+  membership_paused?: boolean;
+  /** IST date when membership_paused was turned on. */
+  membership_pause_started_at?: string | null;
 };
 
 export type PaymentRow = {

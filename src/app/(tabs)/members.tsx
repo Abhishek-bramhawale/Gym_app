@@ -1,14 +1,22 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
-    DEFAULT_FILTERS,
-    FilterSortSheet,
-    type MemberFilters,
+  ALPHABET_INDEX_GUTTER_COLLAPSED,
+  ALPHABET_INDEX_GUTTER_EXPANDED,
+  AlphabetIndex,
+  alphabetOrder,
+  buildLetterIndex,
+  resolveLetterIndex,
+} from '@/components/members/alphabet-index';
+import {
+  DEFAULT_FILTERS,
+  FilterSortSheet,
+  type MemberFilters,
 } from '@/components/members/filter-sort-sheet';
 import { MemberCard, MemberCardSkeleton } from '@/components/members/member-card';
 import { AppHeader } from '@/components/ui/app-header';
@@ -100,6 +108,8 @@ export default function MembersScreen() {
     queryFn: fetchEnrichedMembers,
   });
   const [refreshing, setRefreshing] = useState(false);
+  const [indexExpanded, setIndexExpanded] = useState(true);
+  const listRef = useRef<FlatList<MemberWithMembership>>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -119,6 +129,58 @@ export default function MembersScreen() {
   const filtered = useMemo(
     () => applyFilters(data ?? [], search, appliedFilters, quickChip),
     [data, search, appliedFilters, quickChip]
+  );
+
+  /** A-Z index only when the list is actually Name A-Z ordered. */
+  const showAlphabetIndex = appliedFilters.sortBy === 'name' && filtered.length > 0;
+
+  useEffect(() => {
+    if (!showAlphabetIndex) setIndexExpanded(true);
+  }, [showAlphabetIndex]);
+
+  const { firstIndexByLetter, activeLetters, letterOrder } = useMemo(() => {
+    if (!showAlphabetIndex) {
+      return {
+        firstIndexByLetter: new Map<string, number>(),
+        activeLetters: new Set<string>(),
+        letterOrder: alphabetOrder(false),
+      };
+    }
+    const built = buildLetterIndex(filtered.map((m) => m.full_name));
+    return {
+      ...built,
+      letterOrder: alphabetOrder(built.activeLetters.has('#')),
+    };
+  }, [filtered, showAlphabetIndex]);
+
+  const scrollToLetter = useCallback(
+    (letter: string) => {
+      if (!showAlphabetIndex || filtered.length === 0) return;
+      const index = resolveLetterIndex(letter, firstIndexByLetter, letterOrder);
+      listRef.current?.scrollToIndex({
+        index,
+        animated: false,
+        viewPosition: 0,
+      });
+    },
+    [filtered.length, firstIndexByLetter, letterOrder, showAlphabetIndex]
+  );
+
+  const onScrollToIndexFailed = useCallback(
+    (info: { index: number; averageItemLength: number }) => {
+      listRef.current?.scrollToOffset({
+        offset: Math.max(0, info.averageItemLength * info.index),
+        animated: false,
+      });
+      requestAnimationFrame(() => {
+        listRef.current?.scrollToIndex({
+          index: info.index,
+          animated: false,
+          viewPosition: 0,
+        });
+      });
+    },
+    []
   );
 
   const filtersActive =
@@ -276,32 +338,52 @@ export default function MembersScreen() {
           </Text>
         </Pressable>
       ) : (
-        <FlatList
-          data={filtered}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120 }}
-          renderItem={({ item }) => <MemberCard member={item} />}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => void onRefresh()}
-              tintColor={colors.primary}
-              colors={[colors.primary]}
+        <View style={{ flex: 1 }}>
+          <FlatList
+            ref={listRef}
+            data={filtered}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={{
+              paddingLeft: 16,
+              paddingRight: showAlphabetIndex
+                ? 16 +
+                  (indexExpanded
+                    ? ALPHABET_INDEX_GUTTER_EXPANDED
+                    : ALPHABET_INDEX_GUTTER_COLLAPSED)
+                : 16,
+              paddingBottom: 120,
+            }}
+            renderItem={({ item }) => <MemberCard member={item} />}
+            onScrollToIndexFailed={onScrollToIndexFailed}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={() => void onRefresh()}
+                tintColor={colors.primary}
+                colors={[colors.primary]}
+              />
+            }
+            ListEmptyComponent={
+              <Text
+                style={{
+                  fontFamily: 'Poppins_400Regular',
+                  color: colors.muted,
+                  textAlign: 'center',
+                  marginTop: 40,
+                }}
+              >
+                No members match your filters
+              </Text>
+            }
+          />
+          {showAlphabetIndex ? (
+            <AlphabetIndex
+              activeLetters={activeLetters}
+              onSelectLetter={scrollToLetter}
+              onExpandedChange={setIndexExpanded}
             />
-          }
-          ListEmptyComponent={
-            <Text
-              style={{
-                fontFamily: 'Poppins_400Regular',
-                color: colors.muted,
-                textAlign: 'center',
-                marginTop: 40,
-              }}
-            >
-              No members match your filters
-            </Text>
-          }
-        />
+          ) : null}
+        </View>
       )}
 
       <FilterSortSheet

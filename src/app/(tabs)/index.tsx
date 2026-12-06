@@ -140,9 +140,16 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={[]}>
+      {/* Hero + greeting stay pinned; dashboard body scrolls underneath */}
+      <DashboardHero />
+
       <ScrollView
         style={{ flex: 1, backgroundColor: colors.bg }}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: listBottomPad }}
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          paddingTop: 12,
+          paddingBottom: listBottomPad,
+        }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -153,8 +160,6 @@ export default function HomeScreen() {
           />
         }
       >
-        <DashboardHero />
-
         {isLoading ? (
           <HomeSkeleton />
         ) : error ? (

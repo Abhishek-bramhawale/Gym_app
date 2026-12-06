@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -14,6 +14,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import {
+  ALPHABET_INDEX_GUTTER_COLLAPSED,
+  ALPHABET_INDEX_GUTTER_EXPANDED,
+  AlphabetIndex,
+  alphabetOrder,
+  buildLetterIndex,
+  resolveLetterIndex,
+} from '@/components/members/alphabet-index';
 import { MemberAvatar } from '@/components/members/member-avatar';
 import { FieldLabel } from '@/components/ui/field-label';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
@@ -80,6 +88,8 @@ export default function AddPaymentScreen() {
   const [startReady, setStartReady] = useState(false);
   const [monthsReady, setMonthsReady] = useState(false);
   const [editHydrated, setEditHydrated] = useState(false);
+  const [indexExpanded, setIndexExpanded] = useState(true);
+  const memberListRef = useRef<FlatList<MemberWithMembership>>(null);
 
   const { data: existingPayment, isLoading: paymentLoading } = useQuery({
     queryKey: ['payment-detail', paymentId],
@@ -214,6 +224,53 @@ export default function AddPaymentScreen() {
         m.phone.replace(/\s/g, '').includes(q.replace(/\s/g, ''))
     );
   }, [allMembers, memberSearch]);
+
+  const showAlphabetIndex = !memberSearch.trim() && filteredMembers.length > 0;
+
+  const { firstIndexByLetter, activeLetters, letterOrder } = useMemo(() => {
+    if (!showAlphabetIndex) {
+      return {
+        firstIndexByLetter: new Map<string, number>(),
+        activeLetters: new Set<string>(),
+        letterOrder: alphabetOrder(false),
+      };
+    }
+    const built = buildLetterIndex(filteredMembers.map((m) => m.full_name));
+    return {
+      ...built,
+      letterOrder: alphabetOrder(built.activeLetters.has('#')),
+    };
+  }, [filteredMembers, showAlphabetIndex]);
+
+  const scrollToLetter = useCallback(
+    (letter: string) => {
+      if (!showAlphabetIndex || filteredMembers.length === 0) return;
+      const index = resolveLetterIndex(letter, firstIndexByLetter, letterOrder);
+      memberListRef.current?.scrollToIndex({
+        index,
+        animated: false,
+        viewPosition: 0,
+      });
+    },
+    [filteredMembers.length, firstIndexByLetter, letterOrder, showAlphabetIndex]
+  );
+
+  const onScrollToIndexFailed = useCallback(
+    (info: { index: number; averageItemLength: number }) => {
+      memberListRef.current?.scrollToOffset({
+        offset: Math.max(0, info.averageItemLength * info.index),
+        animated: false,
+      });
+      requestAnimationFrame(() => {
+        memberListRef.current?.scrollToIndex({
+          index: info.index,
+          animated: false,
+          viewPosition: 0,
+        });
+      });
+    },
+    []
+  );
 
   function selectMonths(n: number) {
     setMonths(n);
@@ -379,50 +436,82 @@ export default function AddPaymentScreen() {
           {membersLoading ? (
             <ListSkeleton count={8} />
           ) : (
-            <FlatList
-              data={filteredMembers}
-              keyExtractor={(item) => item.id}
-              contentContainerStyle={{ paddingBottom: 32 }}
-              ListEmptyComponent={
-                <Text
-                  style={{
-                    textAlign: 'center',
-                    marginTop: 40,
-                    fontFamily: 'Poppins_400Regular',
-                    color: colors.muted,
-                  }}
-                >
-                  No members found
-                </Text>
-              }
-              renderItem={({ item }: { item: MemberWithMembership }) => (
-                <PressableHighlight
-                  onPress={() => {
-                    setPickedMemberId(item.id);
-                    setMemberSearch('');
-                  }}
-                  radius={14}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 10,
-                    marginBottom: 8,
-                    backgroundColor: colors.card,
-                    padding: 10,
-                  }}
-                >
-                  <MemberAvatar name={item.full_name} uri={item.photo_url} size={40} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 14, color: colors.text }}>
-                      {item.full_name}
-                    </Text>
-                    <Text style={{ fontFamily: 'Poppins_400Regular', fontSize: 12, color: colors.muted }}>
-                      {item.phone}
-                    </Text>
-                  </View>
-                </PressableHighlight>
-              )}
-            />
+            <View style={{ flex: 1 }}>
+              <FlatList
+                ref={memberListRef}
+                data={filteredMembers}
+                keyExtractor={(item) => item.id}
+                onScrollToIndexFailed={onScrollToIndexFailed}
+                contentContainerStyle={{
+                  paddingBottom: 32,
+                  paddingRight: showAlphabetIndex
+                    ? 8 +
+                      (indexExpanded
+                        ? ALPHABET_INDEX_GUTTER_EXPANDED
+                        : ALPHABET_INDEX_GUTTER_COLLAPSED)
+                    : 0,
+                }}
+                ListEmptyComponent={
+                  <Text
+                    style={{
+                      textAlign: 'center',
+                      marginTop: 40,
+                      fontFamily: 'Poppins_400Regular',
+                      color: colors.muted,
+                    }}
+                  >
+                    No members found
+                  </Text>
+                }
+                renderItem={({ item }: { item: MemberWithMembership }) => (
+                  <PressableHighlight
+                    onPress={() => {
+                      setPickedMemberId(item.id);
+                      setMemberSearch('');
+                    }}
+                    radius={14}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 10,
+                      marginBottom: 8,
+                      backgroundColor: colors.card,
+                      padding: 10,
+                    }}
+                  >
+                    <MemberAvatar name={item.full_name} uri={item.photo_url} size={40} />
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={{
+                          fontFamily: 'Poppins_600SemiBold',
+                          fontSize: 14,
+                          color: colors.text,
+                        }}
+                      >
+                        {item.full_name}
+                      </Text>
+                      <Text
+                        style={{
+                          fontFamily: 'Poppins_400Regular',
+                          fontSize: 12,
+                          color: colors.muted,
+                        }}
+                      >
+                        {item.phone}
+                      </Text>
+                    </View>
+                  </PressableHighlight>
+                )}
+              />
+              {showAlphabetIndex ? (
+                <AlphabetIndex
+                  activeLetters={activeLetters}
+                  onSelectLetter={scrollToLetter}
+                  onExpandedChange={setIndexExpanded}
+                  bottomInset={24}
+                />
+              ) : null}
+            </View>
           )}
         </View>
       ) : (

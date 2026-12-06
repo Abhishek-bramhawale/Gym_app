@@ -20,13 +20,16 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { SplashIntro } from '@/components/ui/splash-intro';
 import { AppToast } from '@/components/ui/toast';
+import { ANDROID_NAV_BAR_BG, applyAndroidAppNavBar } from '@/lib/android-nav-bar';
 import {
   getNotificationScreenFromData,
   registerForPushNotifications,
 } from '@/lib/push-notifications';
+import { syncStatusBarFromTheme } from '@/lib/status-bar';
 import { supabase } from '@/lib/supabase';
 import { ThemeProvider, useAppTheme } from '@/lib/theme-context';
 import { useUiStore } from '@/store/ui-store';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 SplashScreen.preventAutoHideAsync().catch(() => {
   // Expo Go / already-prevented — safe to ignore
@@ -57,6 +60,7 @@ function RootNavigator() {
   const segments = useSegments();
   const router = useRouter();
   const { isDark, colors } = useAppTheme();
+  const insets = useSafeAreaInsets();
 
   const [fontsLoaded] = useFonts({
     Poppins_400Regular,
@@ -174,9 +178,23 @@ function RootNavigator() {
     setRouteReady(true);
   }, []);
 
+  // Keep OS status-bar icons readable: dark icons on light pages, light on dark.
+  // Home hero may force light icons while focused — sync respects that override.
+  useEffect(() => {
+    if (!splashDone) {
+      StatusBar.setStyle('light');
+      return;
+    }
+    syncStatusBarFromTheme(isDark);
+    applyAndroidAppNavBar();
+  }, [isDark, splashDone]);
+
+  const androidNavFill =
+    Platform.OS === 'android' && insets.bottom > 0 ? Math.max(insets.bottom, 24) : 0;
+
   return (
     <View style={styles.root}>
-      {/* Stays visible (no hide/show) so safe-area insets never change when the splash ends */}
+      {/* Declarative fallback — imperative sync above wins when screens override */}
       <StatusBar style={splashDone ? (isDark ? 'light' : 'dark') : 'light'} />
 
       {/* App mounts UNDER the splash from the start (opaque black overlay covers it) */}
@@ -218,6 +236,23 @@ function RootNavigator() {
           bootReady={bootReady}
           routeReady={routeReady}
           onFinish={handleSplashFinish}
+        />
+      ) : null}
+
+      {/* Opaque black under Android system nav so list rows never show through */}
+      {androidNavFill > 0 ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: androidNavFill,
+            backgroundColor: ANDROID_NAV_BAR_BG,
+            zIndex: 10_000,
+            elevation: 10_000,
+          }}
         />
       ) : null}
     </View>

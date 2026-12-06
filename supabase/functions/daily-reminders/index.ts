@@ -31,6 +31,7 @@ type MemberRow = {
   joining_date: string | null;
   created_at: string;
   reminders_paused?: boolean | null;
+  membership_paused?: boolean | null;
 };
 
 /** Flat grace for unpaid new joiners — matches app NEW_MEMBER_GRACE_MONTHS. */
@@ -394,7 +395,9 @@ Deno.serve(async (req) => {
       await Promise.all([
         supabase
           .from('members')
-          .select('id, full_name, dob, joining_date, created_at, reminders_paused'),
+          .select(
+            'id, full_name, dob, joining_date, created_at, reminders_paused, membership_paused'
+          ),
         supabase.from('payments').select('id, member_id, end_date, created_at'),
       ]);
 
@@ -406,7 +409,8 @@ Deno.serve(async (req) => {
     const membersById = new Map(memberList.map((m) => [m.id, m]));
     const latestPlan = latestPaymentByMember(paymentList.filter((p) => !!p.end_date));
     const membersWithAnyPayment = new Set(paymentList.map((p) => p.member_id));
-    const isRemindersPaused = (m: MemberRow | undefined) => !!m?.reminders_paused;
+    const isRemindersPaused = (m: MemberRow | undefined) =>
+      !!m?.reminders_paused || !!m?.membership_paused;
 
     const inserted: Record<string, number> = {
       expiring_today: 0,

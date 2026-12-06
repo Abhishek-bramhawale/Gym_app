@@ -3,6 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { Platform, Pressable, Text, View } from 'react-native';
 
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
+import { ANDROID_NAV_BAR_BG } from '@/lib/android-nav-bar';
 import { useAppTheme } from '@/lib/theme-context';
 import { useUiStore } from '@/store/ui-store';
 
@@ -42,8 +43,10 @@ const TABS = [
 ];
 
 export function FloatingTabBar({ state, emitter, navigateToTab, insets }: FloatingTabBarProps) {
-  const { colors } = useAppTheme();
-  const inactive = colors.muted;
+  const { colors, isDark } = useAppTheme();
+  // Lift bar off gray page bg — card alone blends on slate/mono themes
+  const barBg = isDark ? colors.elevated : '#FFFFFF';
+  const inactive = isDark ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.45)';
   const quickOpen = useUiStore((s) => s.quickActionsOpen);
   const openQuick = useUiStore((s) => s.openQuickActions);
   const closeQuick = useUiStore((s) => s.closeQuickActions);
@@ -87,6 +90,8 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
     );
   }
 
+  const bottomPad = Math.max(insets.bottom, Platform.OS === 'android' ? 24 : 10);
+
   return (
     <View
       pointerEvents="box-none"
@@ -96,15 +101,41 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
         right: 0,
         bottom: 0,
         paddingHorizontal: 16,
-        paddingBottom: Math.max(insets.bottom, 10),
+        paddingBottom: bottomPad,
         zIndex: 100,
         elevation: 100,
       }}
     >
-      <View className="h-[72px] justify-end">
+      {/* Opaque strip only under the 3 system nav buttons */}
+      {Platform.OS === 'android' ? (
         <View
-          className="h-[64px] flex-row items-center rounded-[28px]"
-          style={{ backgroundColor: colors.card }}
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: bottomPad,
+            backgroundColor: ANDROID_NAV_BAR_BG,
+          }}
+        />
+      ) : null}
+      <View style={{ height: 72, justifyContent: 'flex-end' }}>
+        <View
+          style={{
+            height: 64,
+            flexDirection: 'row',
+            alignItems: 'center',
+            borderRadius: 28,
+            backgroundColor: barBg,
+            borderWidth: 1,
+            borderColor: colors.border,
+            shadowColor: '#000',
+            shadowOpacity: isDark ? 0.5 : 0.14,
+            shadowRadius: 16,
+            shadowOffset: { width: 0, height: 6 },
+            elevation: 14,
+          }}
         >
           {left.map((tab) => (
             <TabItem key={tab.name} {...tab} />

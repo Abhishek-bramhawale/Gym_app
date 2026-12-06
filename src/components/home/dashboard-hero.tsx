@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { Dimensions, StyleSheet, Text, View } from 'react-native';
 import Animated, {
@@ -30,6 +29,7 @@ import { greetingIST } from '@/lib/ist';
 import { ensureNotificationsRealtime } from '@/lib/notifications-realtime';
 import { loadOwnerProfile } from '@/lib/owner-profile';
 import { fetchUnreadCount, notificationKeys } from '@/lib/queries/notifications';
+import { forceStatusBarStyle } from '@/lib/status-bar';
 import { useAppTheme } from '@/lib/theme-context';
 
 const SCREEN_W = Dimensions.get('window').width;
@@ -196,6 +196,9 @@ export function DashboardHero() {
   useFocusEffect(
     useCallback(() => {
       void refreshAvatar();
+      // Dark hero needs light status-bar icons; restore theme style on leave
+      forceStatusBarStyle('light');
+      return () => forceStatusBarStyle(null);
     }, [refreshAvatar])
   );
 
@@ -224,14 +227,12 @@ export function DashboardHero() {
     <View
       style={{
         width: SCREEN_W,
-        marginHorizontal: -16,
         height: bannerH + belowBanner,
         backgroundColor: colors.bg,
-        marginBottom: 16,
+        // Sticky hero sits outside the scroll view — no negative side margin
+        zIndex: 2,
       }}
     >
-      <StatusBar style="light" />
-
       <HeroBannerSvg
         width={SCREEN_W}
         height={bannerH}

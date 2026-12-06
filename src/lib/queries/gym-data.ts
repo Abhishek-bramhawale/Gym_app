@@ -14,7 +14,7 @@ export async function fetchMembers(): Promise<MemberRow[]> {
   const { data, error } = await supabase
     .from('members')
     .select(
-      'id, full_name, phone, photo_url, batch, created_at, joining_date, intended_plan_id, intended_with_trainer, reminders_paused, plans:intended_plan_id(name, duration_months)'
+      'id, full_name, phone, photo_url, batch, created_at, joining_date, intended_plan_id, intended_with_trainer, reminders_paused, membership_paused, membership_pause_started_at, plans:intended_plan_id(name, duration_months)'
     )
     .order('full_name', { ascending: true });
 
@@ -35,6 +35,10 @@ export async function fetchMembers(): Promise<MemberRow[]> {
       intended_plan_name: plan?.name ?? null,
       intended_duration_months: plan?.duration_months ?? null,
       reminders_paused: !!(row as { reminders_paused?: boolean }).reminders_paused,
+      membership_paused: !!(row as { membership_paused?: boolean }).membership_paused,
+      membership_pause_started_at:
+        (row as { membership_pause_started_at?: string | null }).membership_pause_started_at ??
+        null,
     };
   });
 }

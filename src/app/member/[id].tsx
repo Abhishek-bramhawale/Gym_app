@@ -39,6 +39,7 @@ import { pickFromGallery } from '@/lib/image';
 import { planLabel, signedUpLabel } from '@/lib/member-status';
 import { deleteMemberCompletely } from '@/lib/queries/delete-member';
 import { fetchMemberDetail } from '@/lib/queries/member-detail';
+import { setMembershipPaused } from '@/lib/queries/member-membership-pause';
 import { setMemberRemindersPaused } from '@/lib/queries/member-reminders';
 import { supabase } from '@/lib/supabase';
 import { useAppTheme } from '@/lib/theme-context';
@@ -81,6 +82,7 @@ export default function MemberProfileScreen() {
   const [localPreviewUri, setLocalPreviewUri] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [togglingReminders, setTogglingReminders] = useState(false);
+  const [togglingMembershipPause, setTogglingMembershipPause] = useState(false);
   const uploadProgress = useUploadProgress();
 
   useEffect(() => {
@@ -194,6 +196,10 @@ export default function MemberProfileScreen() {
 
   async function toggleRemindersPaused() {
     if (!id || !data || togglingReminders) return;
+    if (data.membership_paused && data.reminders_paused) {
+      showToast('Reminders stay muted while membership is paused');
+      return;
+    }
     const next = !data.reminders_paused;
     setTogglingReminders(true);
     try {
@@ -209,6 +215,28 @@ export default function MemberProfileScreen() {
       showToast(e instanceof Error ? e.message : 'Could not update reminders');
     } finally {
       setTogglingReminders(false);
+    }
+  }
+
+  async function toggleMembershipPaused() {
+    if (!id || !data || togglingMembershipPause) return;
+    const next = !data.membership_paused;
+    setTogglingMembershipPause(true);
+    try {
+      await setMembershipPaused(id, next);
+      await queryClient.invalidateQueries({ queryKey: ['member-detail', id] });
+      await queryClient.invalidateQueries({ queryKey: ['members-enriched'] });
+      await queryClient.invalidateQueries({ queryKey: ['member-payments', id] });
+      await queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
+      showToast(
+        next
+          ? `Membership paused — reminders muted for ${data.full_name}`
+          : `Membership resumed — reminders on for ${data.full_name}`
+      );
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not update membership pause');
+    } finally {
+      setTogglingMembershipPause(false);
     }
   }
 
@@ -266,6 +294,12 @@ export default function MemberProfileScreen() {
 
   function statusPillText() {
     if (!data) return '';
+    if (data.status === 'paused') {
+      if (data.membership_pause_started_at) {
+        return `Paused · since ${formatDayMonth(data.membership_pause_started_at)}`;
+      }
+      return 'Paused';
+    }
     if (data.status === 'new') {
       const joined = formatDayMonth(data.joining_date ?? data.created_at.slice(0, 10));
       // Short day+month only, e.g. "5 Dec"
@@ -288,6 +322,7 @@ export default function MemberProfileScreen() {
 
   function statusSolidColor() {
     if (!data) return colors.muted;
+    if (data.status === 'paused') return '#7C6FDC';
     if (data.status === 'new') return colors.statusNew;
     if (data.status === 'active') return colors.statusActive;
     if (data.status === 'expiring') return colors.statusExpiring;
@@ -372,7 +407,7 @@ export default function MemberProfileScreen() {
                   position: 'absolute',
                   top: 46,
                   right: 0,
-                  minWidth: 180,
+                  minWidth: 220,
                   borderRadius: 14,
                   backgroundColor: colors.card,
                   paddingVertical: 6,
@@ -387,10 +422,26 @@ export default function MemberProfileScreen() {
                 }}
               >
                 <MenuItem
-                  icon={data?.reminders_paused ? 'notifications-outline' : 'notifications-off-outline'}
-                  label={data?.reminders_paused ? 'Resume reminders' : 'Pause reminders'}
+                  icon={data?.membership_paused ? 'play-circle-outline' : 'pause-circle-outline'}
+                  label={data?.membership_paused ? 'Resume membership' : 'Pause membership'}
                   colors={colors}
-                  disabled={togglingReminders || !data}
+                  disabled={togglingMembershipPause || !data}
+                  onPress={() => {
+                    setMenuOpen(false);
+                    void toggleMembershipPaused();
+                  }}
+                />
+                <MenuItem
+                  icon={data?.reminders_paused ? 'notifications-outline' : 'notifications-off-outline'}
+                  label={
+                    data?.membership_paused
+                      ? 'Reminders muted (paused)'
+                      : data?.reminders_paused
+                        ? 'Resume reminders'
+                        : 'Pause reminders'
+                  }
+                  colors={colors}
+                  disabled={togglingReminders || !data || !!data?.membership_paused}
                   onPress={() => {
                     setMenuOpen(false);
                     void toggleRemindersPaused();
@@ -540,7 +591,14 @@ export default function MemberProfileScreen() {
                 gap: 8,
               }}
             >
-              {data.reminders_paused ? (
+              {data.membership_paused ? (
+                <Ionicons
+                  name="pause-circle-outline"
+                  size={16}
+                  color="#7C6FDC"
+                  accessibilityLabel="Membership paused"
+                />
+              ) : data.reminders_paused ? (
                 <Ionicons
                   name="notifications-off-outline"
                   size={16}

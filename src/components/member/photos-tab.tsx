@@ -291,7 +291,9 @@ export function PhotosTab({ member }: Props) {
                   ? 'Expiring'
                   : member.status === 'expired'
                     ? 'Expired'
-                    : 'No plan'}
+                    : member.status === 'paused'
+                      ? 'Paused'
+                      : 'No plan'}
           </Text>
         </View>
       </View>

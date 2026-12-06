@@ -40,6 +40,8 @@ function statusMeta(status: MemberStatus, colors: ReturnType<typeof useAppTheme>
       return { label: 'Expiring', color: colors.statusExpiring };
     case 'expired':
       return { label: 'Expired', color: colors.statusExpired };
+    case 'paused':
+      return { label: 'Paused', color: '#7C6FDC' };
     default:
       return { label: '', color: colors.muted };
   }
@@ -259,7 +261,14 @@ export function MemberCard({ member }: Props) {
               </Text>
               {showStatus ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-                  {member.reminders_paused ? (
+                  {member.membership_paused ? (
+                    <Ionicons
+                      name="pause-circle-outline"
+                      size={13}
+                      color="#7C6FDC"
+                      accessibilityLabel="Membership paused"
+                    />
+                  ) : member.reminders_paused ? (
                     <Ionicons
                       name="notifications-off-outline"
                       size={13}
@@ -301,6 +310,13 @@ export function MemberCard({ member }: Props) {
                     </Text>
                   </View>
                 </View>
+              ) : member.membership_paused ? (
+                <Ionicons
+                  name="pause-circle-outline"
+                  size={14}
+                  color="#7C6FDC"
+                  accessibilityLabel="Membership paused"
+                />
               ) : member.reminders_paused ? (
                 <Ionicons
                   name="notifications-off-outline"

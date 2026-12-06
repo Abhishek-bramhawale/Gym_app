@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "478667603526",
+    "project_id": "hififitness-6b9ba",
+    "storage_bucket": "hififitness-6b9ba.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:478667603526:android:e73dfe13ea32e1cc1ad447",
+        "android_client_info": {
+          "package_name": "com.hififitness.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB8L5d4IVo8DxFS9k1JSOjKhJb8n1UTXHM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

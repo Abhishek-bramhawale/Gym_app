@@ -1,11 +1,10 @@
 import { Image } from 'expo-image';
-import * as NavigationBar from 'expo-navigation-bar';
 import type { NavigationBarStyle } from 'expo-navigation-bar';
+import * as NavigationBar from 'expo-navigation-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
-  Dimensions,
   Platform,
   StyleSheet,
   View,
@@ -16,7 +15,6 @@ import Animated, {
   interpolate,
   runOnJS,
   useAnimatedStyle,
-  useFrameCallback,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
@@ -58,8 +56,8 @@ const CFG = {
   raysSeed: 0x41f1,
 
   // 4) Hold then whole-overlay fade
-  holdStartMs: 2650, // 2.65s (rays/logo settled)
-  holdMs: 500, // settle beat before overlay fade (was 1350)
+  holdStartMs: 2650, // 2.65s
+  holdMs: 500, // 2.65 → 3.15 (was 1350: logo stayed still too long)
   fadeMs: 250,
   reduceMotionHoldMs: 500,
 } as const;
@@ -76,6 +74,9 @@ const RAYS_END = CFG.raysDelayMs + CFG.raysMs;
 
 const TOTAL_MS = CFG.holdStartMs + CFG.holdMs;
 const FAILSAFE_MS = TOTAL_MS + 2500;
+
+// If the logo onLoad / rays onLayout signals never arrive, start anyway after this
+const START_FALLBACK_MS = 800;
 
 const EASE_OUT_CUBIC = Easing.out(Easing.cubic);
 const EASE_IN_OUT = Easing.inOut(Easing.cubic);
@@ -170,11 +171,6 @@ function easeLocal(
 // ─── session gate ───────────────────────────────────────────────────────────
 let splashConsumedThisSession = false;
 
-const t0 = Date.now();
-const log = (msg: string, extra?: Record<string, unknown>) => {
-  console.log(`[SplashIntro +${Date.now() - t0}ms] ${msg}`, extra ?? '');
-};
-
 type Props = {
   bootReady: boolean;
   routeReady: boolean;
@@ -230,7 +226,6 @@ export function SplashIntro({ bootReady, routeReady, onFinish }: Props) {
 
   const progress = useSharedValue(0);
   const overlayOpacity = useSharedValue(1);
-  const animating = useSharedValue(0);
   /** Measured height mirrored for UI-thread exit distance (set once in onLayout). */
   const measuredH = useSharedValue(0);
 
@@ -254,12 +249,6 @@ export function SplashIntro({ bootReady, routeReady, onFinish }: Props) {
   }, [logoSize, raysBox, size]);
 
   useEffect(() => {
-    log('overlay mount');
-    const win = Dimensions.get('window');
-    console.log('[splash] window size at mount', {
-      width: win.width,
-      height: win.height,
-    });
     void applyAndroidSplashNavBar().then((snap) => {
       navSnapshotRef.current = snap;
     });
@@ -268,45 +257,28 @@ export function SplashIntro({ bootReady, routeReady, onFinish }: Props) {
     };
   }, []);
 
-  // Dev-only slow-frame meter (console.log is worklet-safe)
-  useFrameCallback((frame) => {
-    'worklet';
-    if (!__DEV__) return;
-    if (animating.value < 0.5) return;
-    const dt = frame.timeSincePreviousFrame;
-    if (dt != null && dt > 24) {
-      console.log(
-        `[splash] slow frame t=${Math.round(progress.value)} dt=${Math.round(dt)}`
-      );
-    }
-  }, true);
-
   const hideNativeSplash = useCallback(() => {
     if (nativeHiddenRef.current) return;
     nativeHiddenRef.current = true;
-    log('native splash hideAsync');
     void SplashScreen.hideAsync().catch(() => {});
   }, []);
 
   const complete = useCallback(() => {
     if (finishingRef.current) return;
     finishingRef.current = true;
-    animating.value = 0;
     if (!__DEV__) splashConsumedThisSession = true;
     hideNativeSplash();
-    log('overlay fade start');
     void restoreAndroidNavBar(navSnapshotRef.current);
     overlayOpacity.value = withTiming(
       0,
       { duration: CFG.fadeMs, easing: EASE_OUT_CUBIC },
       (finished) => {
         if (finished) {
-          runOnJS(log)('overlay removed');
           runOnJS(onFinish)();
         }
       }
     );
-  }, [animating, hideNativeSplash, onFinish, overlayOpacity]);
+  }, [hideNativeSplash, onFinish, overlayOpacity]);
 
   const tryComplete = useCallback(() => {
     if (finishingRef.current) return;
@@ -319,19 +291,15 @@ export function SplashIntro({ bootReady, routeReady, onFinish }: Props) {
   const markAnimDone = useCallback(() => {
     if (animDoneRef.current) return;
     animDoneRef.current = true;
-    animating.value = 0;
-    log('hold finished');
     tryComplete();
-  }, [animating, tryComplete]);
+  }, [tryComplete]);
 
   const forceFinish = useCallback(() => {
-    log('forceFinish');
     animDoneRef.current = true;
     bootReadyRef.current = true;
     routeReadyRef.current = true;
-    animating.value = 0;
     complete();
-  }, [animating, complete]);
+  }, [complete]);
 
   useEffect(() => {
     bootReadyRef.current = bootReady;
@@ -340,7 +308,6 @@ export function SplashIntro({ bootReady, routeReady, onFinish }: Props) {
 
   useEffect(() => {
     routeReadyRef.current = routeReady;
-    if (routeReady) log('first route layout');
     tryComplete();
   }, [routeReady, tryComplete]);
 
@@ -355,10 +322,7 @@ export function SplashIntro({ bootReady, routeReady, onFinish }: Props) {
     if (startedRef.current) return;
     startedRef.current = true;
 
-    log('timeline start', { totalMs: TOTAL_MS });
-
     progress.value = 0;
-    animating.value = 1;
 
     // ONE linear driver — every style derives via interpolate.
     // runOnJS only once at the end (hold complete).
@@ -371,7 +335,7 @@ export function SplashIntro({ bootReady, routeReady, onFinish }: Props) {
         }
       }
     );
-  }, [animating, markAnimDone, progress]);
+  }, [markAnimDone, progress]);
 
   const maybeStart = useCallback(() => {
     if (startedRef.current) return;
@@ -385,10 +349,8 @@ export function SplashIntro({ bootReady, routeReady, onFinish }: Props) {
 
       if (Platform.OS === 'web' || reduce) {
         startedRef.current = true;
-        log('reduce motion / web → static logo');
         // Jump past block exit so red is opacity 0; logo at end scale
         progress.value = TOTAL_MS;
-        animating.value = 0;
         setTimeout(() => markAnimDone(), CFG.reduceMotionHoldMs);
         return;
       }
@@ -398,7 +360,7 @@ export function SplashIntro({ bootReady, routeReady, onFinish }: Props) {
       if (startedRef.current) return;
       runTimeline();
     })();
-  }, [animating, markAnimDone, progress, runTimeline]);
+  }, [markAnimDone, progress, runTimeline]);
 
   useEffect(() => {
     if (!__DEV__ && splashConsumedThisSession) return;
@@ -417,19 +379,6 @@ export function SplashIntro({ bootReady, routeReady, onFinish }: Props) {
       sizeReadyRef.current = true;
       measuredH.value = height;
       setSize({ width, height });
-
-      const win = Dimensions.get('window');
-      console.log('[splash] measured overlay size', { width, height });
-      console.log('[splash] window size', {
-        width: win.width,
-        height: win.height,
-      });
-      console.log('[splash] logo center target', {
-        x: width / 2,
-        y: height / 2,
-        note: 'flex absoluteFill alignItems/justifyContent center → logo center at height/2',
-      });
-
       hideNativeSplash();
     },
     [hideNativeSplash, measuredH]
@@ -439,6 +388,17 @@ export function SplashIntro({ bootReady, routeReady, onFinish }: Props) {
   useEffect(() => {
     if (!size) return;
     maybeStart();
+
+    // Start fallback: never wait forever on logo onLoad / rays onLayout
+    const t = setTimeout(() => {
+      if (startedRef.current || finishingRef.current) return;
+      if (!logoLoadedRef.current || !svgMountedRef.current) {
+        logoLoadedRef.current = true;
+        svgMountedRef.current = true;
+      }
+      maybeStart();
+    }, START_FALLBACK_MS);
+    return () => clearTimeout(t);
   }, [size, maybeStart]);
 
   // ─── animated styles from single progress ─────────────────────────────────
@@ -534,7 +494,6 @@ export function SplashIntro({ bootReady, routeReady, onFinish }: Props) {
             onLayout={() => {
               if (svgMountedRef.current) return;
               svgMountedRef.current = true;
-              log('rays svg mounted');
               maybeStart();
             }}
           >
@@ -562,12 +521,10 @@ export function SplashIntro({ bootReady, routeReady, onFinish }: Props) {
               priority="high"
               onLoad={() => {
                 logoLoadedRef.current = true;
-                log('logo loaded');
                 maybeStart();
               }}
               onError={() => {
                 logoLoadedRef.current = true;
-                log('logo load error');
                 forceFinish();
               }}
             />

@@ -7,9 +7,9 @@ import {
   Poppins_700Bold,
   useFonts,
 } from '@expo-google-fonts/poppins';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Session } from '@supabase/supabase-js';
-import Constants from 'expo-constants';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { isRunningInExpoGo } from 'expo';
 import * as Notifications from 'expo-notifications';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -18,21 +18,21 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { AppToast } from '@/components/ui/toast';
 import { SplashIntro } from '@/components/ui/splash-intro';
+import { AppToast } from '@/components/ui/toast';
 import {
   getNotificationScreenFromData,
   registerForPushNotifications,
 } from '@/lib/push-notifications';
-import { ThemeProvider, useAppTheme } from '@/lib/theme-context';
 import { supabase } from '@/lib/supabase';
+import { ThemeProvider, useAppTheme } from '@/lib/theme-context';
 import { useUiStore } from '@/store/ui-store';
 
 SplashScreen.preventAutoHideAsync().catch(() => {
   // Expo Go / already-prevented — safe to ignore
 });
 
-if (Constants.appOwnership !== 'expo') {
+if (!isRunningInExpoGo()) {
   try {
     SplashScreen.setOptions({ duration: 0, fade: false });
   } catch {
@@ -68,10 +68,18 @@ function RootNavigator() {
   const bootReady = isReady && fontsLoaded;
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setIsReady(true);
-    });
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        setSession(data.session);
+      })
+      .catch(() => {
+        // Storage/network error: continue as signed-out so boot never hangs
+        setSession(null);
+      })
+      .finally(() => {
+        setIsReady(true);
+      });
 
     const {
       data: { subscription },
@@ -97,20 +105,43 @@ function RootNavigator() {
 
   const showToast = useUiStore((s) => s.showToast);
 
+  // Push setup runs only AFTER the splash is gone (never during the animation),
+  // when the JS thread is idle, and not in Expo Go (remote push is unavailable there).
+  // InteractionManager was removed in RN 0.87 — use requestIdleCallback instead.
   useEffect(() => {
-    if (!session) return;
-    const t = setTimeout(() => {
-      void registerForPushNotifications().then((result) => {
-        if (result.token) {
-          console.log('[push] registered', result.token.slice(0, 28) + '…');
-        } else if (result.error) {
-          console.warn('[push]', result.error);
-          showToast(`Push: ${result.error}`);
-        }
-      });
-    }, 800);
-    return () => clearTimeout(t);
-  }, [session, showToast]);
+    if (!session || !splashDone) return;
+    if (isRunningInExpoGo()) return;
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const idleId = requestIdleCallback(
+      () => {
+        timer = setTimeout(() => {
+          try {
+            void registerForPushNotifications()
+              .then((result) => {
+                if (result.token) {
+                  console.log('[push] registered', result.token.slice(0, 28) + '…');
+                } else if (result.error) {
+                  console.warn('[push]', result.error);
+                  showToast(`Push: ${result.error}`);
+                }
+              })
+              .catch((err) => {
+                console.warn('[push]', err);
+              });
+          } catch (err) {
+            console.warn('[push]', err);
+          }
+        }, 800);
+      },
+      { timeout: 2000 }
+    );
+
+    return () => {
+      cancelIdleCallback(idleId);
+      if (timer) clearTimeout(timer);
+    };
+  }, [session, splashDone, showToast]);
 
   const handledInitialPush = useRef(false);
   useEffect(() => {
@@ -136,26 +167,23 @@ function RootNavigator() {
   }, []);
 
   const onRouteLayout = useCallback(() => {
-    setRouteReady((prev) => {
-      if (!prev) console.log('[splash] first route layout');
-      return true;
-    });
+    setRouteReady(true);
   }, []);
 
   return (
     <View style={styles.root}>
-      <StatusBar
-        style={splashDone ? (isDark ? 'light' : 'dark') : 'light'}
-        hidden={!splashDone}
-      />
+      {/* Stays visible (no hide/show) so safe-area insets never change when the splash ends */}
+      <StatusBar style={splashDone ? (isDark ? 'light' : 'dark') : 'light'} />
 
-      {/* App mounts UNDER the splash from the start (black root until overlay gone) */}
-      <View style={styles.appLayer} onLayout={onRouteLayout}>
+      {/* App mounts UNDER the splash from the start (opaque black overlay covers it) */}
+      <View style={[styles.appLayer, { backgroundColor: colors.bg }]} onLayout={onRouteLayout}>
         <Stack
           screenOptions={{
             headerShown: false,
             contentStyle: {
-              backgroundColor: splashDone ? colors.bg : '#000000',
+              // Constant: the opaque black overlay covers this until it fades,
+              // and a constant value avoids re-rendering the Stack when the splash ends.
+              backgroundColor: colors.bg,
             },
           }}
         >

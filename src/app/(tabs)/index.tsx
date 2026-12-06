@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DashboardHero } from '@/components/home/dashboard-hero';
@@ -13,45 +13,67 @@ import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { HomeSkeleton } from '@/components/ui/skeleton';
 import { openWhatsApp } from '@/lib/contact';
 import { formatINR } from '@/lib/format';
-import { fetchDashboardStats } from '@/lib/queries/gym-data';
+import {
+  fetchDashboardStats,
+  type MonthlyRevenuePoint,
+} from '@/lib/queries/gym-data';
 import { useAppTheme } from '@/lib/theme-context';
 
 function StatCard({
   label,
   value,
-  valueColor,
   icon,
-  iconBg,
   onPress,
   cardBg,
+  text,
   muted,
+  accent,
 }: {
   label: string;
   value: number | string;
-  valueColor: string;
   icon: keyof typeof Ionicons.glyphMap;
-  iconBg: string;
   onPress: () => void;
   cardBg: string;
+  text: string;
   muted: string;
+  accent: string;
 }) {
   return (
     <PressableHighlight
       onPress={onPress}
-      radius={24}
-      style={{ backgroundColor: cardBg, padding: 12 }}
+      radius={20}
+      style={{
+        backgroundColor: cardBg,
+        paddingVertical: 14,
+        paddingHorizontal: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
     >
-      <View
-        className="mb-2 h-7 w-7 items-center justify-center rounded-lg"
-        style={{ backgroundColor: iconBg }}
+      <Ionicons name={icon} size={22} color={accent} />
+      <Text
+        style={{
+          marginTop: 8,
+          fontFamily: 'Poppins_700Bold',
+          fontSize: 24,
+          color: text,
+          lineHeight: 28,
+        }}
       >
-        <Ionicons name={icon} size={14} color="#FFFFFF" />
-      </View>
-      <Text style={{ fontFamily: 'Poppins_400Regular', fontSize: 10, color: muted }} numberOfLines={2}>
-        {label}
-      </Text>
-      <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 22, color: valueColor, marginTop: 2 }}>
         {value}
+      </Text>
+      <Text
+        style={{
+          marginTop: 2,
+          fontFamily: 'Poppins_500Medium',
+          fontSize: 11,
+          color: muted,
+          textAlign: 'center',
+          lineHeight: 15,
+        }}
+        numberOfLines={2}
+      >
+        {label}
       </Text>
     </PressableHighlight>
   );
@@ -59,19 +81,39 @@ function StatCard({
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['dashboard-stats'],
     queryFn: fetchDashboardStats,
   });
   const [refreshing, setRefreshing] = useState(false);
+  const [selectedMonth, setSelectedMonth] = useState<MonthlyRevenuePoint | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       void refetch();
     }, [refetch])
   );
+
+  const monthStats = useMemo(() => {
+    if (selectedMonth) return selectedMonth;
+    if (!data?.monthlyRevenue?.length) {
+      return {
+        key: '',
+        label: '',
+        amount: data?.monthRevenue ?? 0,
+        newJoins: data?.newJoins ?? 0,
+        payments: 0,
+      };
+    }
+    const now = new Date();
+    const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    return (
+      data.monthlyRevenue.find((m) => m.key === key) ??
+      data.monthlyRevenue[data.monthlyRevenue.length - 1]!
+    );
+  }, [data, selectedMonth]);
 
   async function onRefresh() {
     setRefreshing(true);
@@ -152,27 +194,27 @@ export default function HomeScreen() {
               </PressableHighlight>
             ) : null}
 
-            <View className="mb-3 flex-row items-center" style={{ gap: 12 }}>
-              <View style={{ flex: 1, gap: 8 }}>
+            <View className="mb-3 flex-row items-center" style={{ gap: 10 }}>
+              <View style={{ flex: 1, gap: 10 }}>
                 <StatCard
-                  label="Total Members"
+                  label={'Total\nMembers'}
                   value={data.total}
-                  valueColor={colors.text}
                   icon="people"
-                  iconBg="#0F766E"
                   onPress={goMembers}
                   cardBg={colors.card}
+                  text={colors.text}
                   muted={colors.muted}
+                  accent={colors.primary}
                 />
                 <StatCard
-                  label="New members"
+                  label={'New\nMembers'}
                   value={data.newMembers}
-                  valueColor={colors.statusNew}
                   icon="person-add"
-                  iconBg="#1D4ED8"
                   onPress={() => goMembers('new')}
                   cardBg={colors.card}
+                  text={colors.text}
                   muted={colors.muted}
+                  accent={colors.primary}
                 />
               </View>
 
@@ -188,77 +230,149 @@ export default function HomeScreen() {
                 />
               </Pressable>
 
-              <View style={{ flex: 1, gap: 8 }}>
+              <View style={{ flex: 1, gap: 10 }}>
                 <StatCard
                   label="Expired"
                   value={data.expired}
-                  valueColor={colors.statusExpired}
-                  icon="remove-circle"
-                  iconBg="#7F1D1D"
+                  icon="calendar"
                   onPress={() => goMembers('expired')}
                   cardBg={colors.card}
+                  text={colors.text}
                   muted={colors.muted}
+                  accent={colors.primary}
                 />
                 <StatCard
-                  label="Expiring this week"
+                  label={'Expiring\nthis week'}
                   value={data.expiringThisWeek}
-                  valueColor={colors.statusExpiring}
                   icon="time"
-                  iconBg="#92400E"
                   onPress={() => goMembers('expiring')}
                   cardBg={colors.card}
+                  text={colors.text}
                   muted={colors.muted}
+                  accent={colors.primary}
                 />
               </View>
             </View>
 
             <View
-              className="mb-3 rounded-3xl p-3.5"
-              style={{ backgroundColor: colors.card }}
+              style={{
+                marginBottom: 12,
+                backgroundColor: colors.card,
+                borderRadius: 24,
+                paddingHorizontal: 14,
+                paddingTop: 14,
+                paddingBottom: 12,
+              }}
             >
               <Pressable
                 onPress={goPayments}
-                className="mb-2.5 flex-row items-end justify-between"
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  marginBottom: 14,
+                  gap: 6,
+                }}
               >
-                <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 16, color: colors.text }}>
-                  This Month
-                </Text>
-                <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 14 }}>
-                  <Text style={{ color: colors.text }}>{formatINR(data.monthRevenue)} </Text>
-                  <Text style={{ color: colors.primary }}>revenue</Text>
+                <Ionicons name="calendar-outline" size={16} color={colors.primary} />
+                <Text
+                  style={{ fontFamily: 'Poppins_700Bold', fontSize: 15, color: colors.text }}
+                  numberOfLines={1}
+                >
+                  {monthStats.label
+                    ? `${monthStats.label} ${monthStats.key.slice(0, 4)}`
+                    : 'This Month'}
                 </Text>
               </Pressable>
 
-              <View className="mb-2 flex-row gap-2">
-                <View
-                  className="flex-row items-center gap-1.5 rounded-full px-3 py-1.5"
-                  style={{ backgroundColor: isDark ? '#2A2A2A' : '#F0F0F3' }}
-                >
-                  <View className="h-1.5 w-1.5 rounded-full bg-status-active" />
-                  <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 12, color: colors.text }}>
-                    New joins {data.newJoins}
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+                <View style={{ flex: 1.2, minWidth: 0, paddingRight: 6 }}>
+                  <Text
+                    style={{ fontFamily: 'Poppins_700Bold', fontSize: 17, color: colors.text }}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
+                  >
+                    {formatINR(monthStats.amount)}
+                  </Text>
+                  <Text
+                    style={{
+                      marginTop: 2,
+                      fontFamily: 'Poppins_400Regular',
+                      fontSize: 11,
+                      color: colors.muted,
+                    }}
+                    numberOfLines={1}
+                  >
+                    Total Revenue
                   </Text>
                 </View>
+
                 <View
-                  className="flex-row items-center gap-1.5 rounded-full px-3 py-1.5"
-                  style={{ backgroundColor: isDark ? '#2A2A2A' : '#F0F0F3' }}
-                >
-                  <View
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{ backgroundColor: colors.primary }}
-                  />
-                  <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 12, color: colors.text }}>
-                    Repeat pays {data.repeatPays}
+                  style={{
+                    width: StyleSheet.hairlineWidth,
+                    alignSelf: 'stretch',
+                    backgroundColor: colors.border,
+                    marginHorizontal: 4,
+                  }}
+                />
+
+                <View style={{ flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: 2 }}>
+                  <Text
+                    style={{ fontFamily: 'Poppins_700Bold', fontSize: 17, color: colors.text }}
+                    numberOfLines={1}
+                  >
+                    {monthStats.newJoins}
+                  </Text>
+                  <Text
+                    style={{
+                      marginTop: 2,
+                      fontFamily: 'Poppins_400Regular',
+                      fontSize: 11,
+                      color: colors.muted,
+                      textAlign: 'center',
+                    }}
+                    numberOfLines={1}
+                  >
+                    New Joins
+                  </Text>
+                </View>
+
+                <View
+                  style={{
+                    width: StyleSheet.hairlineWidth,
+                    alignSelf: 'stretch',
+                    backgroundColor: colors.border,
+                    marginHorizontal: 4,
+                  }}
+                />
+
+                <View style={{ flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: 2 }}>
+                  <Text
+                    style={{ fontFamily: 'Poppins_700Bold', fontSize: 17, color: colors.text }}
+                    numberOfLines={1}
+                  >
+                    {monthStats.payments}
+                  </Text>
+                  <Text
+                    style={{
+                      marginTop: 2,
+                      fontFamily: 'Poppins_400Regular',
+                      fontSize: 11,
+                      color: colors.muted,
+                      textAlign: 'center',
+                    }}
+                    numberOfLines={1}
+                  >
+                    Payments
                   </Text>
                 </View>
               </View>
 
-              <Text
-                style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 13, color: colors.text, marginTop: 4 }}
-              >
-                Monthly Revenue
-              </Text>
-              <RevenueChart data={data.monthlyRevenue} />
+              <RevenueChart
+                data={data.monthlyRevenue}
+                selectedKey={monthStats.key}
+                onSelectMonth={setSelectedMonth}
+              />
             </View>
 
             <View className="mb-2 flex-row items-center justify-between">
@@ -300,16 +414,29 @@ export default function HomeScreen() {
                     <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 13, color: colors.text }}>
                       {member.full_name}
                     </Text>
-                    <View className="mt-1 self-start rounded-full bg-status-expiring/20 px-2.5 py-1">
+                    <View
+                      style={{
+                        marginTop: 4,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <Ionicons name="calendar-outline" size={14} color={colors.primary} />
                       <Text
-                        className="text-[11px] text-status-expiring"
-                        style={{ fontFamily: 'Poppins_500Medium' }}
+                        style={{
+                          fontFamily: 'Poppins_400Regular',
+                          fontSize: 12,
+                          color: colors.primary,
+                        }}
                       >
-                        {member.days_to_expiry === 0
-                          ? 'Expires today'
-                          : `Expires in ${member.days_to_expiry} day${
-                              member.days_to_expiry === 1 ? '' : 's'
-                            }`}
+                        {member.days_to_expiry < 0
+                          ? 'Expired'
+                          : member.days_to_expiry === 0
+                            ? 'Expires today'
+                            : `Expires in ${member.days_to_expiry} day${
+                                member.days_to_expiry === 1 ? '' : 's'
+                              }`}
                       </Text>
                     </View>
                   </View>

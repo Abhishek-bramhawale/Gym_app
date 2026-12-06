@@ -1,24 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { LayoutChangeEvent, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 
-import { formatINR } from '@/lib/format';
+import type { MonthlyRevenuePoint } from '@/lib/queries/gym-data';
 import { useAppTheme } from '@/lib/theme-context';
 
-type Point = { key: string; label: string; amount: number };
-
 type Props = {
-  data: Point[];
+  data: MonthlyRevenuePoint[];
+  selectedKey?: string;
+  onSelectMonth?: (point: MonthlyRevenuePoint) => void;
 };
 
-function monthTitle(point: Point): string {
-  const [year, month] = point.key.split('-');
-  if (!year || !month) return point.label;
-  return `${point.label} ${year}`;
-}
-
-export function RevenueChart({ data }: Props) {
+export function RevenueChart({ data, selectedKey, onSelectMonth }: Props) {
   const { colors } = useAppTheme();
   const max = Math.max(...data.map((d) => d.amount), 0);
   const hasRevenue = max > 0;
@@ -30,20 +24,22 @@ export function RevenueChart({ data }: Props) {
     return idx >= 0 ? idx : Math.max(0, data.length - 1);
   }, [data]);
 
-  const [selectedIndex, setSelectedIndex] = useState(currentMonthIndex);
+  const selectedIndex = useMemo(() => {
+    if (selectedKey) {
+      const idx = data.findIndex((d) => d.key === selectedKey);
+      if (idx >= 0) return idx;
+    }
+    return currentMonthIndex;
+  }, [currentMonthIndex, data, selectedKey]);
+
   const [chartWidth, setChartWidth] = useState(0);
-
-  useEffect(() => {
-    setSelectedIndex(currentMonthIndex);
-  }, [currentMonthIndex]);
-
-  const selected = data[selectedIndex] ?? data[currentMonthIndex] ?? data[0];
 
   function selectFromX(x: number) {
     if (chartWidth <= 0 || data.length === 0) return;
     const slot = chartWidth / data.length;
     const next = Math.min(data.length - 1, Math.max(0, Math.floor(x / slot)));
-    setSelectedIndex((prev) => (prev === next ? prev : next));
+    const point = data[next];
+    if (point) onSelectMonth?.(point);
   }
 
   const pan = Gesture.Pan()
@@ -68,22 +64,11 @@ export function RevenueChart({ data }: Props) {
 
   return (
     <View className="mt-3">
-      <View className="mb-2 flex-row items-end justify-between">
-        <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 12, color: colors.muted }}>
-          {selected ? monthTitle(selected) : '—'}
-        </Text>
-        <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 14, color: colors.text }}>
-          {selected ? formatINR(selected.amount) : formatINR(0)}
-        </Text>
-      </View>
-
       <GestureDetector gesture={gesture}>
         <View onLayout={onLayout} collapsable={false}>
-          <View className="h-32 flex-row items-end justify-between gap-1">
+          <View className="h-28 flex-row items-end justify-between gap-1">
             {data.map((point, index) => {
-              const height = hasRevenue
-                ? Math.round((point.amount / max) * 112)
-                : 3;
+              const height = hasRevenue ? Math.round((point.amount / max) * 100) : 3;
               const selectedBar = index === selectedIndex;
               return (
                 <View key={point.key || point.label} className="flex-1 items-center justify-end">

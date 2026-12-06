@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
     Extrapolation,
@@ -33,15 +33,15 @@ type Props = {
 function statusMeta(status: MemberStatus, colors: ReturnType<typeof useAppTheme>['colors']) {
   switch (status) {
     case 'new':
-      return { label: 'New', bg: colors.statusNew };
+      return { label: 'New', color: colors.statusNew };
     case 'active':
-      return { label: 'Active', bg: colors.statusActive };
+      return { label: 'Active', color: colors.statusActive };
     case 'expiring':
-      return { label: 'Expiring', bg: colors.statusExpiring };
+      return { label: 'Expiring', color: colors.statusExpiring };
     case 'expired':
-      return { label: 'Expired', bg: colors.statusExpired };
+      return { label: 'Expired', color: colors.statusExpired };
     default:
-      return { label: '', bg: colors.elevated };
+      return { label: '', color: colors.muted };
   }
 }
 
@@ -242,77 +242,115 @@ export function MemberCard({ member }: Props) {
           />
           <MemberAvatar name={member.full_name} uri={member.photo_url} size={48} />
 
-          <View style={{ flex: 1, marginLeft: 12, marginRight: 8, justifyContent: 'center' }}>
-            <Text
-              style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 15, color: colors.text }}
-              numberOfLines={1}
-            >
-              {member.full_name}
-            </Text>
-            <Text
-              style={{
-                fontFamily: 'Poppins_400Regular',
-                fontSize: 12,
-                color: colors.muted,
-                marginTop: 2,
-              }}
-              numberOfLines={1}
-            >
-              {planLabel(member)}
-            </Text>
-          </View>
-
-          {showStatus ? (
-            <View style={{ alignItems: 'flex-end', maxWidth: 120 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                {member.reminders_paused ? (
-                  <Ionicons
-                    name="notifications-off-outline"
-                    size={14}
-                    color={colors.muted}
-                    accessibilityLabel="Reminders paused"
-                  />
-                ) : null}
-                <View
-                  style={{
-                    borderRadius: 999,
-                    paddingHorizontal: 10,
-                    paddingVertical: 3,
-                    backgroundColor: status.bg,
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontFamily: 'Poppins_700Bold',
-                      fontSize: 11,
-                      color: '#FFFFFF',
-                    }}
-                  >
-                    {status.label}
-                  </Text>
-                </View>
-              </View>
+          <View style={{ flex: 1, marginLeft: 12, justifyContent: 'center' }}>
+            {/* Row 1: name ↔ status tag */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Text
                 style={{
-                  fontFamily: 'Poppins_400Regular',
-                  fontSize: 11,
-                  color: colors.muted,
-                  marginTop: 4,
-                  textAlign: 'right',
+                  flex: 1,
+                  fontFamily: 'Poppins_600SemiBold',
+                  fontSize: 15,
+                  color: colors.text,
+                  lineHeight: 20,
                 }}
                 numberOfLines={1}
               >
-                {expiryCaption(member)}
+                {member.full_name}
               </Text>
+              {showStatus ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                  {member.reminders_paused ? (
+                    <Ionicons
+                      name="notifications-off-outline"
+                      size={13}
+                      color={colors.muted}
+                      accessibilityLabel="Reminders paused"
+                    />
+                  ) : null}
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      borderRadius: 999,
+                      paddingHorizontal: 8,
+                      paddingVertical: 2,
+                      height: 20,
+                      backgroundColor: 'transparent',
+                      borderWidth: StyleSheet.hairlineWidth * 2,
+                      borderColor: status.color,
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: 5,
+                        height: 5,
+                        borderRadius: 2.5,
+                        backgroundColor: status.color,
+                      }}
+                    />
+                    <Text
+                      style={{
+                        fontFamily: 'Poppins_600SemiBold',
+                        fontSize: 10,
+                        color: status.color,
+                        lineHeight: 14,
+                      }}
+                    >
+                      {status.label}
+                    </Text>
+                  </View>
+                </View>
+              ) : member.reminders_paused ? (
+                <Ionicons
+                  name="notifications-off-outline"
+                  size={14}
+                  color={colors.muted}
+                  accessibilityLabel="Reminders paused"
+                />
+              ) : null}
             </View>
-          ) : member.reminders_paused ? (
-            <Ionicons
-              name="notifications-off-outline"
-              size={16}
-              color={colors.muted}
-              accessibilityLabel="Reminders paused"
-            />
-          ) : null}
+
+            {/* Row 2: plan ↔ expiry caption — same baseline */}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                marginTop: 3,
+                minHeight: 16,
+              }}
+            >
+              <Text
+                style={{
+                  flex: 1,
+                  fontFamily: 'Poppins_400Regular',
+                  fontSize: 12,
+                  color: colors.muted,
+                  lineHeight: 16,
+                }}
+                numberOfLines={1}
+              >
+                {planLabel(member)}
+              </Text>
+              {showStatus ? (
+                <Text
+                  style={{
+                    flexShrink: 0,
+                    fontFamily: 'Poppins_400Regular',
+                    fontSize: 11,
+                    color: colors.muted,
+                    lineHeight: 16,
+                    textAlign: 'right',
+                  }}
+                  numberOfLines={1}
+                >
+                  {expiryCaption(member)}
+                </Text>
+              ) : null}
+            </View>
+          </View>
         </Animated.View>
       </GestureDetector>
     </View>

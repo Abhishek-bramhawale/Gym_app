@@ -15,7 +15,7 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { SplashIntro } from '@/components/ui/splash-intro';
@@ -110,7 +110,7 @@ function RootNavigator() {
   // InteractionManager was removed in RN 0.87 — use requestIdleCallback instead.
   useEffect(() => {
     if (!session || !splashDone) return;
-    if (isRunningInExpoGo()) return;
+    if (Platform.OS === 'web' || isRunningInExpoGo()) return;
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     const idleId = requestIdleCallback(
@@ -146,6 +146,8 @@ function RootNavigator() {
   const handledInitialPush = useRef(false);
   useEffect(() => {
     if (!bootReady || !splashDone || !session) return;
+    // expo-notifications response APIs are native-only
+    if (Platform.OS === 'web') return;
 
     function openFromResponse(response: Notifications.NotificationResponse | null) {
       if (!response) return;
@@ -155,7 +157,9 @@ function RootNavigator() {
 
     if (!handledInitialPush.current) {
       handledInitialPush.current = true;
-      void Notifications.getLastNotificationResponseAsync().then(openFromResponse);
+      void Notifications.getLastNotificationResponseAsync()
+        .then(openFromResponse)
+        .catch(() => {});
     }
 
     const sub = Notifications.addNotificationResponseReceivedListener(openFromResponse);

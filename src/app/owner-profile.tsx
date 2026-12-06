@@ -254,17 +254,6 @@ export default function OwnerProfileScreen() {
               </Pressable>
             </View>
 
-            <Text
-              style={{
-                marginTop: 10,
-                fontFamily: 'Poppins_400Regular',
-                fontSize: 12,
-                color: colors.muted,
-              }}
-            >
-              Tap photo to view
-            </Text>
-
             {editingName ? (
               <View style={{ width: '100%', marginTop: 16, gap: 8 }}>
                 <TextInput
@@ -317,13 +306,19 @@ export default function OwnerProfileScreen() {
                 </View>
               </View>
             ) : (
-              <Pressable
-                onPress={() => setEditingName(true)}
-                style={{ alignItems: 'center', marginTop: 12 }}
-              >
-                <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 22, color: colors.text }}>
-                  {profile.name}
-                </Text>
+              <View style={{ alignItems: 'center', marginTop: 16 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 22, color: colors.text }}>
+                    {profile.name}
+                  </Text>
+                  <Pressable
+                    onPress={() => setEditingName(true)}
+                    hitSlop={8}
+                    accessibilityLabel="Edit name"
+                  >
+                    <Ionicons name="pencil" size={16} color={colors.primary} />
+                  </Pressable>
+                </View>
                 <Text
                   style={{
                     marginTop: 4,
@@ -346,17 +341,7 @@ export default function OwnerProfileScreen() {
                     {profile.email}
                   </Text>
                 ) : null}
-                <Text
-                  style={{
-                    marginTop: 8,
-                    fontFamily: 'Poppins_500Medium',
-                    fontSize: 12,
-                    color: colors.primary,
-                  }}
-                >
-                  Tap name to edit
-                </Text>
-              </Pressable>
+              </View>
             )}
           </View>
 

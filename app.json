@@ -12,6 +12,7 @@
     },
     "android": {
       "package": "com.hififitness.app",
+      "googleServicesFile": "./google-services.json",
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",

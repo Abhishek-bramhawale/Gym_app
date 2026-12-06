@@ -10,13 +10,11 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useFloatingTabBarClearance } from '@/lib/floating-tab-bar';
 import { useAppTheme } from '@/lib/theme-context';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-/** Keep strip fully above floating tab bar (64 + padding + safe area) */
-const TAB_CLEARANCE = 96;
 const COLLAPSE_MS = 2000;
 const ANIM_MS = 220;
 /** List right inset while letters are showing */
@@ -43,7 +41,8 @@ function letterAtY(y: number, height: number, letters: string[]): string {
 
 export function AlphabetIndex({ activeLetters, onSelectLetter, onExpandedChange }: Props) {
   const { colors, isDark } = useAppTheme();
-  const insets = useSafeAreaInsets();
+  // End the strip just above the floating tab bar (no parent margin / gray band)
+  const bottomClearance = useFloatingTabBarClearance(8);
   const [previewLetter, setPreviewLetter] = useState<string | null>(null);
   const previewY = useSharedValue(0);
   const previewOpacity = useSharedValue(0);
@@ -170,27 +169,19 @@ export function AlphabetIndex({ activeLetters, onSelectLetter, onExpandedChange 
     borderRadius: interpolate(expanded.value, [0, 1], [4, 10], Extrapolation.CLAMP),
   }));
 
-  const wrapStyle = useAnimatedStyle(() => ({
-    width: interpolate(
-      expanded.value,
-      [0, 1],
-      [ALPHABET_INDEX_GUTTER_COLLAPSED, ALPHABET_INDEX_GUTTER_EXPANDED],
-      Extrapolation.CLAMP
-    ),
-  }));
-
   return (
-    <Animated.View
+    <View
       pointerEvents="box-none"
       style={[
         styles.wrap,
         {
           top: 8,
-          bottom: TAB_CLEARANCE + Math.max(insets.bottom, 10),
-          zIndex: 80,
-          elevation: 80,
+          bottom: bottomClearance,
+          // Keep full expanded hit width even when dots look thin
+          width: ALPHABET_INDEX_GUTTER_EXPANDED,
+          zIndex: 40,
+          elevation: 40,
         },
-        wrapStyle,
       ]}
     >
       <Animated.View
@@ -207,30 +198,33 @@ export function AlphabetIndex({ activeLetters, onSelectLetter, onExpandedChange 
         <Text style={styles.bubbleText}>{previewLetter ?? ''}</Text>
       </Animated.View>
 
+      {/* Full-width invisible hit target; visible strip shrinks inside it */}
       <GestureDetector gesture={pan}>
-        <Animated.View
-          onLayout={onStripLayout}
-          style={[
-            styles.strip,
-            {
-              backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
-            },
-            stripShellStyle,
-          ]}
-        >
-          {letters.map((letter) => (
-            <IndexGlyph
-              key={letter}
-              letter={letter}
-              active={activeLetters.has(letter)}
-              expanded={expanded}
-              activeColor={colors.primary}
-              mutedColor={colors.muted}
-            />
-          ))}
+        <Animated.View onLayout={onStripLayout} style={styles.hitArea}>
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.strip,
+              {
+                backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
+              },
+              stripShellStyle,
+            ]}
+          >
+            {letters.map((letter) => (
+              <IndexGlyph
+                key={letter}
+                letter={letter}
+                active={activeLetters.has(letter)}
+                expanded={expanded}
+                activeColor={colors.primary}
+                mutedColor={colors.muted}
+              />
+            ))}
+          </Animated.View>
         </Animated.View>
       </GestureDetector>
-    </Animated.View>
+    </View>
   );
 }
 
@@ -343,7 +337,13 @@ const styles = StyleSheet.create({
   wrap: {
     position: 'absolute',
     right: 0,
-    alignItems: 'center',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  hitArea: {
+    flex: 1,
+    width: '100%',
+    alignItems: 'flex-end',
     justifyContent: 'center',
   },
   strip: {

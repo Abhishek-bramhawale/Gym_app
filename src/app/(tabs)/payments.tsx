@@ -23,6 +23,7 @@ import { AppHeader } from '@/components/ui/app-header';
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { ListSkeleton } from '@/components/ui/skeleton';
 import { useListEndHaptic } from '@/hooks/use-list-end-haptic';
+import { useFloatingTabBarClearance } from '@/lib/floating-tab-bar';
 import { formatINR } from '@/lib/format';
 import { addDaysISO, currentYearMonthIST, formatDayMonth, todayIST } from '@/lib/ist';
 import { supabase } from '@/lib/supabase';
@@ -153,6 +154,7 @@ export default function PaymentsScreen() {
   const [appliedFilters, setAppliedFilters] = useState<PaymentFilters>(DEFAULT_PAYMENT_FILTERS);
   const [modeChip, setModeChip] = useState<'all' | 'cash' | 'upi'>('all');
   const onListEndHaptic = useListEndHaptic();
+  const listBottomPad = useFloatingTabBarClearance(8);
 
   const { data = [], isLoading, error, refetch } = useQuery({
     queryKey: ['payments-recent'],
@@ -316,7 +318,11 @@ export default function PaymentsScreen() {
           style={{ flex: 1, backgroundColor: colors.bg }}
           data={filtered}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120, flexGrow: 1 }}
+          contentContainerStyle={{
+            paddingHorizontal: 16,
+            paddingBottom: listBottomPad,
+            flexGrow: 1,
+          }}
           onScroll={onListEndHaptic}
           scrollEventThrottle={16}
           refreshControl={

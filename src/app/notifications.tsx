@@ -10,6 +10,8 @@ import {
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+  Extrapolation,
+  interpolate,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
@@ -70,11 +72,13 @@ function NotificationRow({
   onPress: () => void;
   onDelete: () => void;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   const meta = typeMeta(item.type, colors);
   const unread = !item.is_read;
   const translateX = useSharedValue(0);
   const startX = useSharedValue(0);
+  const pressed = useSharedValue(0);
+  const pressOverlay = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)';
 
   const close = useCallback(() => {
     translateX.value = withTiming(0);
@@ -84,6 +88,7 @@ function NotificationRow({
     .activeOffsetX([-12, 12])
     .failOffsetY([-10, 10])
     .onBegin(() => {
+      pressed.value = withTiming(0, { duration: 80 });
       startX.value = translateX.value;
     })
     .onUpdate((e) => {
@@ -98,18 +103,34 @@ function NotificationRow({
       }
     });
 
-  const tap = Gesture.Tap().onEnd(() => {
-    if (translateX.value < -OPEN_THRESHOLD / 2) {
-      runOnJS(close)();
-      return;
-    }
-    runOnJS(onPress)();
-  });
+  const tap = Gesture.Tap()
+    .onBegin(() => {
+      pressed.value = withTiming(1, { duration: 80 });
+    })
+    .onFinalize(() => {
+      pressed.value = withTiming(0, { duration: 140 });
+    })
+    .onEnd(() => {
+      if (translateX.value < -OPEN_THRESHOLD / 2) {
+        runOnJS(close)();
+        return;
+      }
+      runOnJS(onPress)();
+    });
 
   const composed = Gesture.Exclusive(pan, tap);
 
   const rowStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: translateX.value }],
+    transform: [
+      { translateX: translateX.value },
+      {
+        scale: interpolate(pressed.value, [0, 1], [1, 0.985], Extrapolation.CLAMP),
+      },
+    ],
+  }));
+
+  const pressStyle = useAnimatedStyle(() => ({
+    opacity: pressed.value,
   }));
 
   return (
@@ -163,26 +184,26 @@ function NotificationRow({
               borderRadius: 16,
               paddingVertical: 14,
               paddingHorizontal: 14,
-              // Must be opaque — translucent unread tint was letting the delete btn show through
               backgroundColor: colors.card,
               overflow: 'hidden',
             },
             rowStyle,
           ]}
         >
-          {unread ? (
-            <View
-              pointerEvents="none"
-              style={{
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              {
                 position: 'absolute',
                 top: 0,
                 right: 0,
                 bottom: 0,
                 left: 0,
-                backgroundColor: colors.primaryMuted,
-              }}
-            />
-          ) : null}
+                backgroundColor: pressOverlay,
+              },
+              pressStyle,
+            ]}
+          />
           <View
             style={{
               height: 40,
@@ -209,6 +230,18 @@ function NotificationRow({
               >
                 {item.title}
               </Text>
+              {unread ? (
+                <View
+                  accessibilityLabel="Unread"
+                  style={{
+                    height: 8,
+                    width: 8,
+                    borderRadius: 4,
+                    backgroundColor: colors.primary,
+                    flexShrink: 0,
+                  }}
+                />
+              ) : null}
             </View>
             <Text
               style={{

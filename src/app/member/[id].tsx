@@ -1,9 +1,9 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, RefreshControl, ScrollView, Text, View, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 const HEADER_BTN_SHADOW = {
@@ -299,10 +299,10 @@ export default function MemberProfileScreen() {
   const age = data?.dob ? ageFromDob(data.dob, todayIST()) : null;
   const genderIcon =
     data?.gender?.toLowerCase() === 'female'
-      ? ('female' as const)
+      ? ('gender-female' as const)
       : data?.gender?.toLowerCase() === 'male'
-        ? ('male' as const)
-        : ('male-female' as const);
+        ? ('gender-male' as const)
+        : ('gender-male-female' as const);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -603,8 +603,7 @@ export default function MemberProfileScreen() {
             style={{
               marginBottom: 20,
               flexDirection: 'row',
-              justifyContent: 'space-evenly',
-              paddingHorizontal: 8,
+              gap: 10,
             }}
           >
             {(
@@ -613,24 +612,21 @@ export default function MemberProfileScreen() {
                   key: 'call',
                   label: 'Call',
                   icon: 'call' as const,
-                  bg: '#55555A',
-                  color: '#FFFFFF',
+                  color: colors.primary,
                   onPress: () => openCall(data.phone),
                 },
                 {
                   key: 'wa',
                   label: 'WhatsApp',
                   icon: 'logo-whatsapp' as const,
-                  bg: '#25D366',
-                  color: '#FFFFFF',
+                  color: '#25D366',
                   onPress: () => openWhatsApp(whatsappNumber),
                 },
                 {
                   key: 'payment',
                   label: 'Renew',
-                  icon: 'refresh' as const,
-                  bg: colors.primary,
-                  color: '#FFFFFF',
+                  icon: 'sync' as const,
+                  color: colors.primary,
                   onPress: () =>
                     router.push(
                       `/add-payment?memberId=${id}` as `/add-payment?memberId=${string}`
@@ -638,32 +634,33 @@ export default function MemberProfileScreen() {
                 },
               ] as const
             ).map((action) => (
-              <Pressable key={action.key} style={{ alignItems: 'center', width: 72 }} onPress={action.onPress}>
-                <View
-                  style={{
-                    height: 56,
-                    width: 56,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: 28,
-                    backgroundColor: action.bg,
-                    ...ACTION_SHADOW,
-                  }}
-                >
-                  <Ionicons name={action.icon} size={22} color={action.color} />
-                </View>
+              <PressableHighlight
+                key={action.key}
+                onPress={action.onPress}
+                radius={16}
+                style={{
+                  flex: 1,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                  paddingVertical: 14,
+                  backgroundColor: colors.card,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                }}
+              >
+                <Ionicons name={action.icon} size={24} color={action.color} />
                 <Text
                   style={{
-                    marginTop: 8,
                     fontFamily: 'Poppins_500Medium',
-                    fontSize: 11,
+                    fontSize: 12,
                     color: colors.text,
                     textAlign: 'center',
                   }}
                 >
                   {action.label}
                 </Text>
-              </Pressable>
+              </PressableHighlight>
             ))}
           </View>
 
@@ -717,30 +714,30 @@ export default function MemberProfileScreen() {
                 }}
               >
                 <DetailRow
-                  icon="call"
-                  color="#FFC03D"
+                  icon={<Ionicons name="call" size={18} color={colors.text} />}
                   title="Phone"
                   value={formatPhone(data.phone)}
                   colors={colors}
                 />
                 <DetailRow
-                  icon="logo-whatsapp"
-                  color="#25D366"
+                  icon={<Ionicons name="logo-whatsapp" size={18} color={colors.text} />}
                   title="WhatsApp"
                   value={whatsappNumber ? formatPhone(whatsappNumber) : '—'}
                   colors={colors}
                 />
                 <DetailRow
-                  icon={genderIcon}
-                  color="#3B7DD8"
+                  icon={
+                    <MaterialCommunityIcons name={genderIcon} size={18} color={colors.text} />
+                  }
                   title="Gender"
                   value={data.gender ? data.gender : '—'}
                   colors={colors}
                 />
                 <DetailRow
-                  icon="calendar"
-                  color="#FFA244"
-                  title="DOB"
+                  icon={
+                    <MaterialCommunityIcons name="calendar-month" size={18} color={colors.text} />
+                  }
+                  title="Date of birth"
                   value={
                     data.dob
                       ? `${formatDayMonth(data.dob)}${age != null ? ` · ${age} yrs` : ''}`
@@ -749,15 +746,17 @@ export default function MemberProfileScreen() {
                   colors={colors}
                 />
                 <DetailRow
-                  icon="calendar-outline"
-                  color="#27446E"
+                  icon={
+                    <MaterialCommunityIcons name="calendar-plus" size={18} color={colors.text} />
+                  }
                   title="Joining date"
                   value={formatDayMonth(data.joining_date ?? data.created_at.slice(0, 10))}
                   colors={colors}
                 />
                 <DetailRow
-                  icon="sunny"
-                  color="#FFA244"
+                  icon={
+                    <MaterialCommunityIcons name="account-group" size={18} color={colors.text} />
+                  }
                   title="Batch"
                   value={data.batch || '—'}
                   colors={colors}
@@ -885,14 +884,12 @@ export default function MemberProfileScreen() {
 
 function DetailRow({
   icon,
-  color,
   title,
   value,
   colors,
   last,
 }: {
-  icon: keyof typeof Ionicons.glyphMap;
-  color: string;
+  icon: ReactNode;
   title: string;
   value: string;
   colors: ReturnType<typeof useAppTheme>['colors'];
@@ -907,22 +904,11 @@ function DetailRow({
         gap: 12,
       }}
     >
-      <View
-        style={{
-          height: 36,
-          width: 36,
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderRadius: 18,
-          backgroundColor: color,
-        }}
-      >
-        <Ionicons name={icon} size={16} color="#FFFFFF" />
-      </View>
+      <View style={{ width: 22, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
         <Text
           style={{
-            width: 100,
+            width: 110,
             fontFamily: 'Poppins_500Medium',
             fontSize: 13,
             color: colors.muted,

@@ -22,6 +22,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NotificationActionSheet } from '@/components/notifications/notification-action-sheet';
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { ListSkeleton } from '@/components/ui/skeleton';
+import { useListEndHaptic } from '@/hooks/use-list-end-haptic';
 import { formatRelativeTime } from '@/lib/format';
 import {
   deleteNotification,
@@ -275,6 +276,7 @@ export default function NotificationsScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { colors } = useAppTheme();
+  const onListEndHaptic = useListEndHaptic();
   const [active, setActive] = useState<AppNotification | null>(null);
 
   const { data = [], isLoading, error, refetch, isRefetching } = useQuery({
@@ -402,6 +404,8 @@ export default function NotificationsScreen() {
             paddingBottom: 32,
             flexGrow: 1,
           }}
+          onScroll={onListEndHaptic}
+          scrollEventThrottle={16}
           refreshing={isRefetching}
           onRefresh={() => void refetch()}
           ListEmptyComponent={

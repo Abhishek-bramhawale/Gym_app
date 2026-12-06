@@ -250,18 +250,6 @@ export default function UsageScreen() {
           />
         }
       >
-        <Text
-          style={{
-            fontFamily: 'Poppins_400Regular',
-            fontSize: 13,
-            color: colors.muted,
-            marginBottom: 16,
-          }}
-        >
-          Live storage and database usage for this gym. Pulled on demand each time you open this
-          screen.
-        </Text>
-
         {loading && !stats ? (
           <SkeletonPulse>
             <UsageCardSkeleton />

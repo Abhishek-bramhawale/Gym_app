@@ -21,6 +21,7 @@ import {
 import { MemberCard, MemberCardSkeleton } from '@/components/members/member-card';
 import { AppHeader } from '@/components/ui/app-header';
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
+import { useListEndHaptic } from '@/hooks/use-list-end-haptic';
 import { fetchEnrichedMembers } from '@/lib/queries/gym-data';
 import { useAppTheme } from '@/lib/theme-context';
 import type { MemberWithMembership } from '@/types/members';
@@ -110,6 +111,7 @@ export default function MembersScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [indexExpanded, setIndexExpanded] = useState(true);
   const listRef = useRef<FlatList<MemberWithMembership>>(null);
+  const onListEndHaptic = useListEndHaptic();
 
   useFocusEffect(
     useCallback(() => {
@@ -354,6 +356,8 @@ export default function MembersScreen() {
               paddingBottom: 120,
             }}
             renderItem={({ item }) => <MemberCard member={item} />}
+            onScroll={onListEndHaptic}
+            scrollEventThrottle={16}
             onScrollToIndexFailed={onScrollToIndexFailed}
             refreshControl={
               <RefreshControl

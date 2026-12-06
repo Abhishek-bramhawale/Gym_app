@@ -60,6 +60,15 @@ export async function fetchEnrichedMembers(): Promise<MemberWithMembership[]> {
   return enrichMembers(members, payments);
 }
 
+export type MonthlyRevenuePoint = {
+  key: string;
+  label: string;
+  amount: number;
+  newJoins: number;
+  /** Payment transactions that month (plan + other). */
+  payments: number;
+};
+
 export type DashboardStats = {
   total: number;
   active: number;
@@ -70,8 +79,7 @@ export type DashboardStats = {
   activePercent: number;
   monthRevenue: number;
   newJoins: number;
-  repeatPays: number;
-  monthlyRevenue: { key: string; label: string; amount: number }[];
+  monthlyRevenue: MonthlyRevenuePoint[];
   expiringSoon: MemberWithMembership[];
 };
 
@@ -103,28 +111,22 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
     return created >= start && created <= end;
   }).length;
 
-  const planPaymentsThisMonth = monthPayments.filter((p) => p.type === 'plan' || p.end_date);
-  const repeatPays = planPaymentsThisMonth.filter((p) => {
-    const earlier = payments.some(
-      (prev) =>
-        prev.member_id === p.member_id &&
-        prev.id !== p.id &&
-        (prev.payment_date ?? prev.created_at.slice(0, 10)) <
-          (p.payment_date ?? p.created_at.slice(0, 10))
-    );
-    return earlier;
-  }).length;
-
   const monthlyRevenue = MONTH_LABELS.map((label, index) => {
     const month = index + 1;
     const prefix = `${year}-${String(month).padStart(2, '0')}`;
-    const amount = payments
-      .filter((p) => {
-        const d = p.payment_date ?? p.created_at.slice(0, 10);
-        return d.startsWith(prefix);
-      })
-      .reduce((sum, p) => sum + (p.amount_paid || 0), 0);
-    return { key: prefix, label, amount };
+    const monthPays = payments.filter((p) => {
+      const d = p.payment_date ?? p.created_at.slice(0, 10);
+      return d.startsWith(prefix);
+    });
+    const amount = monthPays.reduce((sum, p) => sum + (p.amount_paid || 0), 0);
+    const joins = members.filter((m) => m.created_at.slice(0, 10).startsWith(prefix)).length;
+    return {
+      key: prefix,
+      label,
+      amount,
+      newJoins: joins,
+      payments: monthPays.length,
+    };
   });
 
   const expiringSoon = enriched
@@ -142,7 +144,6 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
     activePercent,
     monthRevenue,
     newJoins,
-    repeatPays,
     monthlyRevenue,
     expiringSoon,
   };

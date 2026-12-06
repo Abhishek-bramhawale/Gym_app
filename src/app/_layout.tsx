@@ -15,10 +15,11 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AppToast } from '@/components/ui/toast';
-import { BrandedSplash } from '@/components/ui/branded-splash';
+import { SplashIntro } from '@/components/ui/splash-intro';
 import {
   getNotificationScreenFromData,
   registerForPushNotifications,
@@ -31,12 +32,12 @@ SplashScreen.preventAutoHideAsync().catch(() => {
   // Expo Go / already-prevented — safe to ignore
 });
 
-// Fade options are unsupported in Expo Go; only apply in native builds.
-if (Constants.executionEnvironment !== 'storeClient') {
-  SplashScreen.setOptions({
-    duration: 400,
-    fade: true,
-  });
+if (Constants.appOwnership !== 'expo') {
+  try {
+    SplashScreen.setOptions({ duration: 0, fade: false });
+  } catch {
+    // ignore
+  }
 }
 
 const queryClient = new QueryClient({
@@ -52,6 +53,7 @@ function RootNavigator() {
   const [session, setSession] = useState<Session | null>(null);
   const [isReady, setIsReady] = useState(false);
   const [splashDone, setSplashDone] = useState(false);
+  const [routeReady, setRouteReady] = useState(false);
   const segments = useSegments();
   const router = useRouter();
   const { isDark, colors } = useAppTheme();
@@ -80,8 +82,9 @@ function RootNavigator() {
     return () => subscription.unsubscribe();
   }, []);
 
+  // Auth redirects can run once boot is ready even while splash overlays
   useEffect(() => {
-    if (!bootReady || !splashDone) return;
+    if (!bootReady) return;
 
     const inAuthGroup = segments[0] === '(auth)';
 
@@ -90,11 +93,10 @@ function RootNavigator() {
     } else if (session && inAuthGroup) {
       router.replace('/(tabs)');
     }
-  }, [session, segments, bootReady, splashDone, router]);
+  }, [session, segments, bootReady, router]);
 
   const showToast = useUiStore((s) => s.showToast);
 
-  // Register Expo push token whenever the owner is signed in
   useEffect(() => {
     if (!session) return;
     const t = setTimeout(() => {
@@ -110,7 +112,6 @@ function RootNavigator() {
     return () => clearTimeout(t);
   }, [session, showToast]);
 
-  // OS push tap → same destination as the in-app bell (`/notifications`)
   const handledInitialPush = useRef(false);
   useEffect(() => {
     if (!bootReady || !splashDone || !session) return;
@@ -130,58 +131,69 @@ function RootNavigator() {
     return () => sub.remove();
   }, [bootReady, splashDone, session, router]);
 
-  useEffect(() => {
-    if (bootReady) {
-      SplashScreen.hideAsync();
-    }
-  }, [bootReady]);
-
   const handleSplashFinish = useCallback(() => {
     setSplashDone(true);
   }, []);
 
+  const onRouteLayout = useCallback(() => {
+    setRouteReady((prev) => {
+      if (!prev) console.log('[splash] first route layout');
+      return true;
+    });
+  }, []);
+
   return (
-    <>
-      <StatusBar style={isDark ? 'light' : 'dark'} />
-      {splashDone ? (
-        <>
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: colors.bg },
-            }}
-          >
-            <Stack.Screen name="(auth)" />
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="index" />
-            <Stack.Screen name="add-member" />
-            <Stack.Screen name="edit-member" />
-            <Stack.Screen name="add-payment" />
-            <Stack.Screen name="member/[id]" />
-            <Stack.Screen name="receipt/[id]" />
-            <Stack.Screen name="appearance" />
-            <Stack.Screen name="notifications" />
-            <Stack.Screen name="notification-settings" />
-            <Stack.Screen name="backup-export" />
-            <Stack.Screen name="whatsapp-templates" />
-            <Stack.Screen name="plans-pricing" />
-            <Stack.Screen name="edit-gym-profile" />
-            <Stack.Screen name="change-password" />
-            <Stack.Screen name="owner-profile" />
-          </Stack>
-          <AppToast />
-        </>
-      ) : null}
+    <View style={styles.root}>
+      <StatusBar
+        style={splashDone ? (isDark ? 'light' : 'dark') : 'light'}
+        hidden={!splashDone}
+      />
+
+      {/* App mounts UNDER the splash from the start (black root until overlay gone) */}
+      <View style={styles.appLayer} onLayout={onRouteLayout}>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: {
+              backgroundColor: splashDone ? colors.bg : '#000000',
+            },
+          }}
+        >
+          <Stack.Screen name="(auth)" />
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="index" />
+          <Stack.Screen name="add-member" />
+          <Stack.Screen name="edit-member" />
+          <Stack.Screen name="add-payment" />
+          <Stack.Screen name="member/[id]" />
+          <Stack.Screen name="receipt/[id]" />
+          <Stack.Screen name="appearance" />
+          <Stack.Screen name="notifications" />
+          <Stack.Screen name="notification-settings" />
+          <Stack.Screen name="backup-export" />
+          <Stack.Screen name="whatsapp-templates" />
+          <Stack.Screen name="plans-pricing" />
+          <Stack.Screen name="edit-gym-profile" />
+          <Stack.Screen name="change-password" />
+          <Stack.Screen name="owner-profile" />
+        </Stack>
+        {splashDone ? <AppToast /> : null}
+      </View>
+
       {!splashDone ? (
-        <BrandedSplash ready={bootReady} onFinish={handleSplashFinish} />
+        <SplashIntro
+          bootReady={bootReady}
+          routeReady={routeReady}
+          onFinish={handleSplashFinish}
+        />
       ) : null}
-    </>
+    </View>
   );
 }
 
 export default function RootLayout() {
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={styles.root}>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
           <RootNavigator />
@@ -190,3 +202,14 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: '#000000',
+  },
+  appLayer: {
+    flex: 1,
+    backgroundColor: '#000000',
+  },
+});

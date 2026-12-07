@@ -5,7 +5,7 @@ import { Alert, Linking, Text, View } from 'react-native';
 import { DraggableBottomSheet } from '@/components/ui/draggable-bottom-sheet';
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { formatINR } from '@/lib/format';
-import { formatDayMonth } from '@/lib/ist';
+import { calendarDateFromTimestamp, formatDayMonth } from '@/lib/ist';
 import type { MemberPayment } from '@/lib/queries/member-payments';
 import { fillWhatsAppTemplate, loadWhatsAppTemplates } from '@/lib/settings-storage';
 import { useAppTheme } from '@/lib/theme-context';
@@ -86,7 +86,7 @@ export async function buildPaymentWhatsAppMessage(
   const amount = formatINR(payment.amount_paid);
   const date = payment.payment_date
     ? formatDayMonth(payment.payment_date)
-    : formatDayMonth(payment.created_at.slice(0, 10));
+    : formatDayMonth(calendarDateFromTimestamp(payment.created_at));
   return fillWhatsAppTemplate(templates.receipt, {
     name: member.full_name,
     amount,

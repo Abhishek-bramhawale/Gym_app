@@ -114,8 +114,8 @@ export default function MembersScreen() {
   const [indexExpanded, setIndexExpanded] = useState(true);
   const listRef = useRef<FlatList<MemberWithMembership>>(null);
   const onListEndHaptic = useListEndHaptic();
-  // Scroll padding only — enough for last row to clear tabs, no gray band
-  const listBottomPad = useFloatingTabBarClearance(8);
+  // Must clear floating tab bar + Android system nav (shared helper)
+  const listBottomPad = useFloatingTabBarClearance();
 
   useFocusEffect(
     useCallback(() => {
@@ -351,9 +351,11 @@ export default function MembersScreen() {
         <View style={{ flex: 1 }}>
           <FlatList
             ref={listRef}
+            style={{ flex: 1 }}
             data={filtered}
             keyExtractor={(item) => item.id}
             contentContainerStyle={{
+              flexGrow: 1,
               paddingLeft: 16,
               paddingRight: showAlphabetIndex
                 ? 16 +

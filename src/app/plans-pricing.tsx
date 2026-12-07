@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -90,6 +90,7 @@ export default function PlansPricingScreen() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<PlanRow | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const saveLockRef = useRef(false);
 
   useEffect(() => {
     if (!sheetOpen) return;
@@ -111,6 +112,9 @@ export default function PlansPricingScreen() {
     },
     onError: (e) => {
       showToast(e instanceof Error ? e.message : 'Save failed');
+    },
+    onSettled: () => {
+      saveLockRef.current = false;
     },
   });
 
@@ -139,8 +143,16 @@ export default function PlansPricingScreen() {
     setSheetOpen(true);
   }
 
+  const busy = saveMutation.isPending || deactivateMutation.isPending;
+
+  function handleSave() {
+    if (busy || saveLockRef.current) return;
+    saveLockRef.current = true;
+    saveMutation.mutate();
+  }
+
   function confirmDeactivate() {
-    if (!editing) return;
+    if (!editing || busy) return;
     Alert.alert(
       'Deactivate plan?',
       `${editing.name} will be hidden from Add Member / Add Payment. Existing payments keep their history.`,
@@ -154,8 +166,6 @@ export default function PlansPricingScreen() {
       ]
     );
   }
-
-  const busy = saveMutation.isPending || deactivateMutation.isPending;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
@@ -328,7 +338,7 @@ export default function PlansPricingScreen() {
         footer={
           <View>
             <Pressable
-              onPress={() => saveMutation.mutate()}
+              onPress={handleSave}
               disabled={busy}
               style={{
                 alignItems: 'center',
@@ -363,7 +373,7 @@ export default function PlansPricingScreen() {
                     color: colors.statusExpired,
                   }}
                 >
-                  Deactivate plan
+                  Delete plan
                 </Text>
               </Pressable>
             ) : null}

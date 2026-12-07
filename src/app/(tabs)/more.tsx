@@ -16,7 +16,7 @@ import { getPreset } from '@/lib/theme-presets';
 export default function MoreScreen() {
   const router = useRouter();
   const { colors, presetId, mode } = useAppTheme();
-  const listBottomPad = useFloatingTabBarClearance(8);
+  const listBottomPad = useFloatingTabBarClearance();
   const [gymName, setGymName] = useState('HI-FI FITNESS');
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
 

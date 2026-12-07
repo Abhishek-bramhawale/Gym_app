@@ -1,9 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Platform, Pressable, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { ANDROID_NAV_BAR_BG } from '@/lib/android-nav-bar';
+import {
+  FLOATING_TAB_BAR_BODY,
+  floatingTabBarBottomPad,
+  floatingTabBarOverlayHeight,
+} from '@/lib/floating-tab-bar';
 import { useAppTheme } from '@/lib/theme-context';
 import { useUiStore } from '@/store/ui-store';
 
@@ -44,12 +50,16 @@ const TABS = [
 
 export function FloatingTabBar({ state, emitter, navigateToTab, insets }: FloatingTabBarProps) {
   const { colors, isDark } = useAppTheme();
+  const safeInsets = useSafeAreaInsets();
   // Lift bar off gray page bg — card alone blends on slate/mono themes
   const barBg = isDark ? colors.elevated : '#FFFFFF';
   const inactive = isDark ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.45)';
   const quickOpen = useUiStore((s) => s.quickActionsOpen);
   const openQuick = useUiStore((s) => s.openQuickActions);
   const closeQuick = useUiStore((s) => s.closeQuickActions);
+  // Max of both inset sources — RN tab insets and safe-area can disagree on Android
+  const bottomPad = floatingTabBarBottomPad(Math.max(insets.bottom, safeInsets.bottom));
+  const overlayHeight = floatingTabBarOverlayHeight(Math.max(insets.bottom, safeInsets.bottom));
 
   const left = TABS.slice(0, 2);
   const right = TABS.slice(2);
@@ -90,8 +100,6 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
     );
   }
 
-  const bottomPad = Math.max(insets.bottom, Platform.OS === 'android' ? 24 : 10);
-
   return (
     <View
       pointerEvents="box-none"
@@ -106,7 +114,19 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
         elevation: 100,
       }}
     >
-      {/* Opaque strip only under the 3 system nav buttons */}
+      {/* Full-width page-colored mask so list rows never peek around the pill */}
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: overlayHeight,
+          backgroundColor: colors.bg,
+        }}
+      />
+      {/* Opaque strip under the 3 system nav buttons */}
       {Platform.OS === 'android' ? (
         <View
           pointerEvents="none"
@@ -120,7 +140,7 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
           }}
         />
       ) : null}
-      <View style={{ height: 72, justifyContent: 'flex-end' }}>
+      <View style={{ height: FLOATING_TAB_BAR_BODY, justifyContent: 'flex-end' }}>
         <View
           style={{
             height: 64,

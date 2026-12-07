@@ -29,7 +29,7 @@ import { FieldLabel } from '@/components/ui/field-label';
 import { UploadProgressDialog } from '@/components/ui/upload-progress-dialog';
 import { useUploadProgress } from '@/hooks/use-upload-progress';
 import { pickFromGallery } from '@/lib/image';
-import { formatDayMonth, todayIST } from '@/lib/ist';
+import { formatDayMonth, todayIST, toISODateLocal } from '@/lib/ist';
 import { createMember } from '@/lib/queries/create-member';
 import { createPaymentRecord, endDateFromStart } from '@/lib/queries/member-payments';
 import { fetchActivePlans } from '@/lib/queries/plans';
@@ -70,6 +70,8 @@ export default function AddMemberScreen() {
   const showToast = useUiStore((s) => s.showToast);
   const allowLeaveRef = useRef(false);
   const dirtyRef = useRef(false);
+  const savingRef = useRef(false);
+  const amountInputRef = useRef<TextInput>(null);
 
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
@@ -82,6 +84,7 @@ export default function AddMemberScreen() {
   const [withTrainer, setWithTrainer] = useState(false);
   const [amountPaid, setAmountPaid] = useState('');
   const [paid, setPaid] = useState(false);
+  const [paymentMode, setPaymentMode] = useState<'upi' | 'cash'>('upi');
   const [saving, setSaving] = useState(false);
   const uploadProgress = useUploadProgress();
 
@@ -278,6 +281,7 @@ export default function AddMemberScreen() {
   }
 
   async function onSave() {
+    if (savingRef.current) return;
     if (!selectedPlan) {
       showToast('Select a plan');
       return;
@@ -290,6 +294,7 @@ export default function AddMemberScreen() {
     }
 
     const values = form.getValues();
+    savingRef.current = true;
     setSaving(true);
     if (photoUri) {
       uploadProgress.begin({ subtitle: 'Uploading profile photo' });
@@ -317,7 +322,7 @@ export default function AddMemberScreen() {
           with_trainer: withTrainer,
           start_date: values.joining_date,
           amount_paid: payAmount,
-          payment_mode: 'upi',
+          payment_mode: paymentMode,
           payment_date: values.joining_date,
         });
       }
@@ -330,6 +335,7 @@ export default function AddMemberScreen() {
       const message = e instanceof Error ? e.message : 'Could not save member';
       showToast(message);
     } finally {
+      savingRef.current = false;
       setSaving(false);
       uploadProgress.end();
     }
@@ -715,10 +721,11 @@ export default function AddMemberScreen() {
                     }
                     mode="date"
                     display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                    onChange={(_, date) => {
-                      setShowDobPicker(Platform.OS === 'ios');
-                      if (date) form.setValue('dob', date.toISOString().slice(0, 10));
+                    onValueChange={(_, date) => {
+                      if (Platform.OS === 'android') setShowDobPicker(false);
+                      if (date) form.setValue('dob', toISODateLocal(date));
                     }}
+                    onDismiss={() => setShowDobPicker(false)}
                   />
                 ) : null}
 
@@ -836,6 +843,7 @@ export default function AddMemberScreen() {
                             ₹
                           </Text>
                           <TextInput
+                            ref={amountInputRef}
                             value={amountPaid}
                             onChangeText={setAmountPaid}
                             keyboardType="numeric"
@@ -854,7 +862,15 @@ export default function AddMemberScreen() {
                               textAlign: 'left',
                             }}
                           />
-                          <Ionicons name="pencil" size={15} color={colors.primary} />
+                          <Pressable
+                            hitSlop={10}
+                            onPress={(e) => {
+                              e.stopPropagation?.();
+                              amountInputRef.current?.focus();
+                            }}
+                          >
+                            <Ionicons name="pencil" size={15} color={colors.primary} />
+                          </Pressable>
                         </View>
                       ) : (
                         <Text
@@ -927,17 +943,18 @@ export default function AddMemberScreen() {
                 value={new Date(`${joiningDate}T00:00:00`)}
                 mode="date"
                 display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                onChange={(_, date) => {
-                  setShowDatePicker(Platform.OS === 'ios');
+                onValueChange={(_, date) => {
+                  if (Platform.OS === 'android') setShowDatePicker(false);
                   if (date) {
-                    form.setValue('joining_date', date.toISOString().slice(0, 10));
+                    form.setValue('joining_date', toISODateLocal(date));
                   }
                 }}
+                onDismiss={() => setShowDatePicker(false)}
               />
             ) : null}
 
             <Pressable
-              className="mb-4 flex-row items-center gap-3 rounded-2xl bg-white px-4 py-3 dark:bg-dark-card"
+              className="mb-3 flex-row items-center gap-3 rounded-2xl bg-white px-4 py-3 dark:bg-dark-card"
               onPress={() => setPaid((v) => !v)}
             >
               <View
@@ -959,6 +976,58 @@ export default function AddMemberScreen() {
                 </Text>
               </View>
             </Pressable>
+
+            {paid ? (
+              <View className="mb-4">
+                <FieldLabel>Payment mode</FieldLabel>
+                <View className="flex-row gap-2">
+                  {([
+                    { key: 'upi' as const, label: 'UPI' },
+                    { key: 'cash' as const, label: 'Cash' },
+                  ]).map((opt) => {
+                    const selected = paymentMode === opt.key;
+                    return (
+                      <Pressable
+                        key={opt.key}
+                        onPress={() => setPaymentMode(opt.key)}
+                        className="flex-1 items-center rounded-2xl bg-white py-3 dark:bg-dark-card"
+                        style={{
+                          position: 'relative',
+                          overflow: 'visible',
+                          borderWidth: selected ? 2 : 1,
+                          borderColor: selected ? colors.primary : 'transparent',
+                        }}
+                      >
+                        {selected ? (
+                          <View
+                            style={{
+                              position: 'absolute',
+                              right: -8,
+                              top: -8,
+                              zIndex: 2,
+                              height: 22,
+                              width: 22,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              borderRadius: 11,
+                              backgroundColor: colors.primary,
+                            }}
+                          >
+                            <Ionicons name="checkmark" size={12} color="#FFF" />
+                          </View>
+                        ) : null}
+                        <Text
+                          className="text-app-text dark:text-white"
+                          style={{ fontFamily: 'Poppins_500Medium' }}
+                        >
+                          {opt.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
 
             <View className="mb-4 rounded-2xl bg-white p-4 dark:bg-dark-card">
               <Text className="mb-3 text-xs uppercase text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_500Medium' }}>

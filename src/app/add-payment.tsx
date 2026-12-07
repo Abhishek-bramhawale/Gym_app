@@ -1,10 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
+  BackHandler,
   FlatList,
   Platform,
   Pressable,
@@ -27,7 +29,7 @@ import { FieldLabel } from '@/components/ui/field-label';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { FormPageSkeleton, ListSkeleton } from '@/components/ui/skeleton';
-import { formatDayMonth, todayIST } from '@/lib/ist';
+import { formatDayMonth, todayIST, toISODateLocal } from '@/lib/ist';
 import { fetchEnrichedMembers } from '@/lib/queries/gym-data';
 import { fetchMemberDetail } from '@/lib/queries/member-detail';
 import {
@@ -47,13 +49,6 @@ import type { MemberWithMembership } from '@/types/members';
 const MODES = ['Cash', 'UPI'] as const;
 const FALLBACK_MONTHS = [1, 3, 6, 12];
 
-function toISODate(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
 function modeFromPayment(raw: string | null | undefined): (typeof MODES)[number] {
   return (raw ?? '').toLowerCase() === 'cash' ? 'Cash' : 'UPI';
 }
@@ -70,6 +65,7 @@ export default function AddPaymentScreen() {
     typeof paramMemberId === 'string' && paramMemberId ? paramMemberId : null;
 
   const router = useRouter();
+  const navigation = useNavigation();
   const queryClient = useQueryClient();
   const { colors } = useAppTheme();
   const showToast = useUiStore((s) => s.showToast);
@@ -85,6 +81,10 @@ export default function AddPaymentScreen() {
   const [showStartPicker, setShowStartPicker] = useState(false);
   const [showPayPicker, setShowPayPicker] = useState(false);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const allowLeaveRef = useRef(false);
+  const dirtyRef = useRef(false);
+  const baselineRef = useRef<string | null>(null);
   const [startReady, setStartReady] = useState(false);
   const [monthsReady, setMonthsReady] = useState(false);
   const [editHydrated, setEditHydrated] = useState(false);
@@ -278,7 +278,105 @@ export default function AddPaymentScreen() {
     if (plan) setAmountPaid(String(plan.price_without_trainer));
   }
 
+  const formSnapshot = useMemo(
+    () =>
+      JSON.stringify({
+        memberId: memberId ?? '',
+        amountPaid,
+        startDate,
+        paymentDate,
+        mode,
+        note,
+        months,
+      }),
+    [memberId, amountPaid, startDate, paymentDate, mode, note, months]
+  );
+
+  // Capture baseline once defaults / edit values settle
+  useEffect(() => {
+    if (baselineRef.current) return;
+    if (isEditing) {
+      if (editHydrated) baselineRef.current = formSnapshot;
+      return;
+    }
+    if (memberId && startReady && monthsReady) {
+      baselineRef.current = formSnapshot;
+    }
+  }, [isEditing, editHydrated, memberId, startReady, monthsReady, formSnapshot]);
+
+  const hasEnteredData =
+    (!!baselineRef.current && formSnapshot !== baselineRef.current) ||
+    (!isEditing && !paramLockedMemberId && !!pickedMemberId && !baselineRef.current) ||
+    (!!amountPaid.trim() && !baselineRef.current) ||
+    (!!note.trim() && !baselineRef.current);
+
+  dirtyRef.current = hasEnteredData;
+
+  const leaveScreen = useCallback(() => {
+    allowLeaveRef.current = true;
+    if (navigation.canGoBack()) router.back();
+    else router.replace('/(tabs)/payments');
+  }, [navigation, router]);
+
+  const requestLeave = useCallback(() => {
+    if (allowLeaveRef.current || !dirtyRef.current) {
+      leaveScreen();
+      return;
+    }
+    Alert.alert('Discard payment?', 'You have entered payment details. Leave without saving?', [
+      { text: 'Keep editing', style: 'cancel' },
+      {
+        text: 'Discard',
+        style: 'destructive',
+        onPress: () => leaveScreen(),
+      },
+    ]);
+  }, [leaveScreen]);
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      // Clear picked member first (same as header back)
+      if (!paramLockedMemberId && !isEditing && pickedMemberId) {
+        if (dirtyRef.current) {
+          requestLeave();
+          return true;
+        }
+        setPickedMemberId(null);
+        setStartReady(false);
+        setMonthsReady(false);
+        baselineRef.current = null;
+        return true;
+      }
+      requestLeave();
+      return true;
+    });
+    return () => sub.remove();
+  }, [paramLockedMemberId, isEditing, pickedMemberId, requestLeave]);
+
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('beforeRemove', (e) => {
+      if (allowLeaveRef.current) return;
+      if (!dirtyRef.current) return;
+      e.preventDefault();
+      Alert.alert('Discard payment?', 'You have entered payment details. Leave without saving?', [
+        { text: 'Keep editing', style: 'cancel' },
+        {
+          text: 'Discard',
+          style: 'destructive',
+          onPress: () => {
+            allowLeaveRef.current = true;
+            const action = (e as { data?: { action?: unknown } }).data?.action;
+            if (action) navigation.dispatch(action as never);
+            else leaveScreen();
+          },
+        },
+      ]);
+    });
+    return unsubscribe;
+  }, [navigation, leaveScreen]);
+
   async function onSave() {
+    if (savingRef.current) return;
     if (!memberId) {
       showToast('Select a member');
       return;
@@ -289,6 +387,7 @@ export default function AddPaymentScreen() {
       return;
     }
 
+    savingRef.current = true;
     setSaving(true);
     try {
       if (isEditing && paymentId) {
@@ -309,6 +408,7 @@ export default function AddPaymentScreen() {
         await queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
         await queryClient.invalidateQueries({ queryKey: ['payments-recent'] });
         showToast('Payment updated');
+        allowLeaveRef.current = true;
         router.replace(`/receipt/${paymentId}` as `/receipt/${string}`);
       } else {
         await createSimplePaymentRecord({
@@ -327,6 +427,7 @@ export default function AddPaymentScreen() {
         await queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
         await queryClient.invalidateQueries({ queryKey: ['payments-recent'] });
         showToast('Payment saved');
+        allowLeaveRef.current = true;
         router.replace({
           pathname: '/member/[id]',
           params: { id: memberId, tab: 'Payments' },
@@ -335,6 +436,7 @@ export default function AddPaymentScreen() {
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Save failed');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
@@ -382,12 +484,17 @@ export default function AddPaymentScreen() {
         <Pressable
           onPress={() => {
             if (!lockedMemberId && pickedMemberId) {
+              if (dirtyRef.current) {
+                requestLeave();
+                return;
+              }
               setPickedMemberId(null);
               setStartReady(false);
               setMonthsReady(false);
+              baselineRef.current = null;
               return;
             }
-            router.back();
+            requestLeave();
           }}
           style={{
             height: 40,
@@ -591,21 +698,8 @@ export default function AddPaymentScreen() {
             })}
           </View>
 
-          {/* Amount */}
-          <FieldLabel required color={colors.muted} style={{ marginBottom: 6, fontFamily: 'Poppins_500Medium', fontSize: 12 }}>
-            Amount paid
-          </FieldLabel>
-          <TextInput
-            style={[inputStyle(colors), { marginBottom: 12, paddingVertical: 11 }]}
-            keyboardType="numeric"
-            value={amountPaid}
-            onChangeText={setAmountPaid}
-            placeholder="Enter amount"
-            placeholderTextColor={colors.muted}
-          />
-
-          {/* Dates side by side */}
-          <View style={{ flexDirection: 'row', gap: 10, marginBottom: 6 }}>
+          {/* Validity start + Valid upto */}
+          <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
             <View style={{ flex: 1 }}>
               <FieldLabel required color={colors.muted} style={{ marginBottom: 6, fontFamily: 'Poppins_500Medium', fontSize: 12 }}>
                 Validity start
@@ -627,6 +721,47 @@ export default function AddPaymentScreen() {
                 </Text>
                 <Ionicons name="calendar" size={16} color={colors.muted} />
               </Pressable>
+            </View>
+            <View style={{ flex: 1 }}>
+              <FieldLabel color={colors.muted} style={{ marginBottom: 6, fontFamily: 'Poppins_500Medium', fontSize: 12 }}>
+                Valid upto
+              </FieldLabel>
+              <View
+                style={[
+                  inputStyle(colors),
+                  {
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingVertical: 11,
+                    opacity: 0.85,
+                  },
+                ]}
+              >
+                <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 13, color: colors.text }}>
+                  {formatDayMonth(endDate)}
+                </Text>
+                <Text style={{ fontFamily: 'Poppins_400Regular', fontSize: 11, color: colors.muted }}>
+                  {months} mo
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Amount paid + Payment date */}
+          <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
+            <View style={{ flex: 1 }}>
+              <FieldLabel required color={colors.muted} style={{ marginBottom: 6, fontFamily: 'Poppins_500Medium', fontSize: 12 }}>
+                Amount paid
+              </FieldLabel>
+              <TextInput
+                style={[inputStyle(colors), { paddingVertical: 11 }]}
+                keyboardType="numeric"
+                value={amountPaid}
+                onChangeText={setAmountPaid}
+                placeholder="Enter amount"
+                placeholderTextColor={colors.muted}
+              />
             </View>
             <View style={{ flex: 1 }}>
               <FieldLabel required color={colors.muted} style={{ marginBottom: 6, fontFamily: 'Poppins_500Medium', fontSize: 12 }}>
@@ -657,10 +792,11 @@ export default function AddPaymentScreen() {
               value={new Date(`${startDate}T00:00:00`)}
               mode="date"
               display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-              onChange={(_, date) => {
-                setShowStartPicker(Platform.OS === 'ios');
-                if (date) setStartDate(toISODate(date));
+              onValueChange={(_, date) => {
+                if (Platform.OS === 'android') setShowStartPicker(false);
+                if (date) setStartDate(toISODateLocal(date));
               }}
+              onDismiss={() => setShowStartPicker(false)}
             />
           ) : null}
           {showPayPicker ? (
@@ -668,25 +804,15 @@ export default function AddPaymentScreen() {
               value={new Date(`${paymentDate}T00:00:00`)}
               mode="date"
               display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-              onChange={(_, date) => {
-                setShowPayPicker(Platform.OS === 'ios');
-                if (date) setPaymentDate(toISODate(date));
+              onValueChange={(_, date) => {
+                if (Platform.OS === 'android') setShowPayPicker(false);
+                if (date) setPaymentDate(toISODateLocal(date));
               }}
+              onDismiss={() => setShowPayPicker(false)}
             />
           ) : null}
 
-          <Text
-            style={{
-              fontFamily: 'Poppins_500Medium',
-              fontSize: 13,
-              color: colors.primary,
-              marginBottom: 12,
-            }}
-          >
-            Valid upto {formatDayMonth(endDate)} · {months} month{months > 1 ? 's' : ''}
-          </Text>
-
-          {/* Mode */}
+          {/* Mode — same select style as gender */}
           <FieldLabel required color={colors.muted} style={{ marginBottom: 6, fontFamily: 'Poppins_500Medium', fontSize: 12 }}>
             Payment mode
           </FieldLabel>
@@ -698,19 +824,36 @@ export default function AddPaymentScreen() {
                   key={m}
                   onPress={() => setMode(m)}
                   style={{
-                    borderRadius: 999,
-                    paddingHorizontal: 16,
-                    paddingVertical: 8,
-                    backgroundColor: selected ? colors.primary : colors.elevated,
+                    flex: 1,
+                    position: 'relative',
+                    overflow: 'visible',
+                    alignItems: 'center',
+                    borderRadius: 16,
+                    paddingVertical: 12,
+                    backgroundColor: colors.card,
+                    borderWidth: selected ? 2 : 1,
+                    borderColor: selected ? colors.primary : 'transparent',
                   }}
                 >
-                  <Text
-                    style={{
-                      fontFamily: 'Poppins_500Medium',
-                      fontSize: 13,
-                      color: selected ? '#FFFFFF' : colors.text,
-                    }}
-                  >
+                  {selected ? (
+                    <View
+                      style={{
+                        position: 'absolute',
+                        right: -8,
+                        top: -8,
+                        zIndex: 2,
+                        height: 22,
+                        width: 22,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        borderRadius: 11,
+                        backgroundColor: colors.primary,
+                      }}
+                    >
+                      <Ionicons name="checkmark" size={12} color="#FFF" />
+                    </View>
+                  ) : null}
+                  <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 13, color: colors.text }}>
                     {m}
                   </Text>
                 </Pressable>

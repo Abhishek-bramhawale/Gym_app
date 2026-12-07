@@ -1,5 +1,11 @@
 import { addMonthsISO } from '@/lib/add-days';
-import { addDaysISO, daysBetween, formatDayMonth, todayIST } from '@/lib/ist';
+import {
+  addDaysISO,
+  calendarDateFromTimestamp,
+  daysBetween,
+  formatDayMonth,
+  todayIST,
+} from '@/lib/ist';
 import type { MemberRow, MemberStatus, MemberWithMembership, PaymentRow } from '@/types/members';
 
 const EXPIRING_WINDOW_DAYS = 7;
@@ -53,7 +59,7 @@ export function enrichMembers(
     const membershipPaused = !!member.membership_paused;
 
     if (payment_count === 0) {
-      const joining = member.joining_date ?? member.created_at.slice(0, 10);
+      const joining = member.joining_date ?? calendarDateFromTimestamp(member.created_at);
       const baseStatus: MemberStatus = isWithinNewMemberGrace(joining, today) ? 'new' : 'expired';
       return {
         ...member,

@@ -17,7 +17,7 @@ import { ZoomableImage } from '@/components/member/zoomable-image';
 import { MemberAvatar } from '@/components/members/member-avatar';
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { cloudinaryLarge, cloudinaryThumb, UploadAbortedError } from '@/lib/cloudinary';
-import { formatDayMonth, todayIST } from '@/lib/ist';
+import { calendarDateFromTimestamp, formatDayMonth, todayIST, toISODateLocal } from '@/lib/ist';
 import { monthYearLabel } from '@/lib/format';
 import {
   captureTransformationPhoto,
@@ -46,6 +46,7 @@ export function PhotosTab({ member }: Props) {
   const showToast = useUiStore((s) => s.showToast);
   const queryClient = useQueryClient();
   const abortRef = useRef<AbortController | null>(null);
+  const savingRef = useRef(false);
   const [viewer, setViewer] = useState<TransformationPhoto | null>(null);
   const [showZoomHint, setShowZoomHint] = useState(true);
   const [pendingUris, setPendingUris] = useState<string[]>([]);
@@ -138,11 +139,12 @@ export function PhotosTab({ member }: Props) {
   }
 
   async function confirmAdd() {
-    if (!pendingUris.length || saving) return;
+    if (!pendingUris.length || saving || savingRef.current) return;
 
     const uris = [...pendingUris];
     const date = takenAt;
     setPendingUris([]);
+    savingRef.current = true;
     setSaving(true);
 
     const controller = new AbortController();
@@ -239,6 +241,7 @@ export function PhotosTab({ member }: Props) {
       }
     } finally {
       abortRef.current = null;
+      savingRef.current = false;
       setSaving(false);
       setUploadUi(EMPTY_UPLOAD_PROGRESS);
     }
@@ -282,7 +285,7 @@ export function PhotosTab({ member }: Props) {
             style={{ fontFamily: 'Poppins_400Regular' }}
           >
             Member since{' '}
-            {formatDayMonth(member.joining_date ?? member.created_at.slice(0, 10))} ·{' '}
+            {formatDayMonth(member.joining_date ?? calendarDateFromTimestamp(member.created_at))} ·{' '}
             {member.status === 'new'
               ? 'New'
               : member.status === 'active'
@@ -553,10 +556,11 @@ export function PhotosTab({ member }: Props) {
                 value={new Date(`${takenAt}T00:00:00`)}
                 mode="date"
                 display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                onChange={(_, date) => {
-                  setShowDate(Platform.OS === 'ios');
-                  if (date) setTakenAt(date.toISOString().slice(0, 10));
+                onValueChange={(_, date) => {
+                  if (Platform.OS === 'android') setShowDate(false);
+                  if (date) setTakenAt(toISODateLocal(date));
                 }}
+                onDismiss={() => setShowDate(false)}
               />
             ) : null}
             <View className="flex-row gap-2">

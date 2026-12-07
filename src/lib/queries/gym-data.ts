@@ -1,5 +1,5 @@
 import { enrichMembers } from '@/lib/member-status';
-import { currentYearMonthIST, todayIST } from '@/lib/ist';
+import { calendarDateFromTimestamp, currentYearMonthIST, todayIST } from '@/lib/ist';
 import { supabase } from '@/lib/supabase';
 import type { MemberRow, MemberWithMembership, PaymentRow } from '@/types/members';
 
@@ -104,14 +104,14 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
   const activePercent = total === 0 ? 0 : Math.round((active / total) * 100);
 
   const monthPayments = payments.filter((p) => {
-    const d = p.payment_date ?? p.created_at.slice(0, 10);
+    const d = p.payment_date ?? calendarDateFromTimestamp(p.created_at);
     return d >= start && d <= end;
   });
 
   const monthRevenue = monthPayments.reduce((sum, p) => sum + (p.amount_paid || 0), 0);
 
   const newJoins = members.filter((m) => {
-    const created = m.created_at.slice(0, 10);
+    const created = calendarDateFromTimestamp(m.created_at);
     return created >= start && created <= end;
   }).length;
 
@@ -119,11 +119,13 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
     const month = index + 1;
     const prefix = `${year}-${String(month).padStart(2, '0')}`;
     const monthPays = payments.filter((p) => {
-      const d = p.payment_date ?? p.created_at.slice(0, 10);
+      const d = p.payment_date ?? calendarDateFromTimestamp(p.created_at);
       return d.startsWith(prefix);
     });
     const amount = monthPays.reduce((sum, p) => sum + (p.amount_paid || 0), 0);
-    const joins = members.filter((m) => m.created_at.slice(0, 10).startsWith(prefix)).length;
+    const joins = members.filter((m) =>
+      calendarDateFromTimestamp(m.created_at).startsWith(prefix)
+    ).length;
     return {
       key: prefix,
       label,

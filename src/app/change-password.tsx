@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -90,8 +90,10 @@ export default function ChangePasswordScreen() {
   const [confirm, setConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   async function onSave() {
+    if (savingRef.current) return;
     if (!currentPassword) {
       showToast('Enter your current password');
       return;
@@ -109,6 +111,7 @@ export default function ChangePasswordScreen() {
       return;
     }
 
+    savingRef.current = true;
     setSaving(true);
     try {
       const {
@@ -136,6 +139,7 @@ export default function ChangePasswordScreen() {
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Could not update password');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }

@@ -21,6 +21,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SplashIntro } from '@/components/ui/splash-intro';
 import { AppToast } from '@/components/ui/toast';
 import { ANDROID_NAV_BAR_BG, applyAndroidAppNavBar } from '@/lib/android-nav-bar';
+import { floatingTabBarBottomPad } from '@/lib/floating-tab-bar';
 import {
   getNotificationScreenFromData,
   registerForPushNotifications,
@@ -189,8 +190,9 @@ function RootNavigator() {
     applyAndroidAppNavBar();
   }, [isDark, splashDone]);
 
+  // Always mask Android system nav (even when inset reports 0)
   const androidNavFill =
-    Platform.OS === 'android' && insets.bottom > 0 ? Math.max(insets.bottom, 24) : 0;
+    Platform.OS === 'android' ? floatingTabBarBottomPad(insets.bottom) : 0;
 
   return (
     <View style={styles.root}>

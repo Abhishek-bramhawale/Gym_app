@@ -21,7 +21,7 @@ import { UploadProgressDialog } from '@/components/ui/upload-progress-dialog';
 import { useUploadProgress } from '@/hooks/use-upload-progress';
 import { formatINR } from '@/lib/format';
 import { pickFromGallery } from '@/lib/image';
-import { formatDayMonth, todayIST } from '@/lib/ist';
+import { calendarDateFromTimestamp, formatDayMonth, todayIST, toISODateLocal } from '@/lib/ist';
 import { fetchMemberDetail } from '@/lib/queries/member-detail';
 import { createPaymentRecord, endDateFromStart } from '@/lib/queries/member-payments';
 import { fetchActivePlans } from '@/lib/queries/plans';
@@ -60,6 +60,8 @@ export default function EditMemberScreen() {
   const showToast = useUiStore((s) => s.showToast);
   const allowLeaveRef = useRef(false);
   const dirtyRef = useRef(false);
+  const savingRef = useRef(false);
+  const amountInputRef = useRef<TextInput>(null);
 
   const [step, setStep] = useState<0 | 1 | 2>(1);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
@@ -73,6 +75,7 @@ export default function EditMemberScreen() {
   const [withTrainer, setWithTrainer] = useState(false);
   const [amountPaid, setAmountPaid] = useState('0');
   const [isPaid, setIsPaid] = useState(false);
+  const [paymentMode, setPaymentMode] = useState<'upi' | 'cash'>('upi');
   const [saving, setSaving] = useState(false);
   const uploadProgress = useUploadProgress();
   const [hydrated, setHydrated] = useState(false);
@@ -125,7 +128,7 @@ export default function EditMemberScreen() {
         member.gender === 'Male' || member.gender === 'Female' || member.gender === 'Other'
           ? member.gender
           : null,
-      joining_date: member.joining_date ?? member.created_at.slice(0, 10),
+      joining_date: member.joining_date ?? calendarDateFromTimestamp(member.created_at),
       batch:
         member.batch === 'Morning' || member.batch === 'Evening' ? member.batch : null,
       dob: member.dob,
@@ -258,7 +261,7 @@ export default function EditMemberScreen() {
   }
 
   async function onSave() {
-    if (!id) return;
+    if (!id || savingRef.current) return;
     const ok = await form.trigger(['full_name', 'phone']);
     if (!ok) {
       setStep(1);
@@ -278,6 +281,7 @@ export default function EditMemberScreen() {
       (photoUri.startsWith('file:') ||
         photoUri.startsWith('content:') ||
         (!photoUri.startsWith('http://') && !photoUri.startsWith('https://')));
+    savingRef.current = true;
     setSaving(true);
     if (isLocalPhoto) {
       uploadProgress.begin({ subtitle: 'Uploading profile photo' });
@@ -312,7 +316,7 @@ export default function EditMemberScreen() {
           with_trainer: withTrainer,
           start_date: values.joining_date,
           amount_paid: payAmount,
-          payment_mode: 'upi',
+          payment_mode: paymentMode,
           payment_date: values.joining_date,
         });
       }
@@ -327,6 +331,7 @@ export default function EditMemberScreen() {
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Could not save changes');
     } finally {
+      savingRef.current = false;
       setSaving(false);
       uploadProgress.end();
     }
@@ -892,10 +897,11 @@ export default function EditMemberScreen() {
                     }
                     mode="date"
                     display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                    onChange={(_, date) => {
-                      setShowDobPicker(Platform.OS === 'ios');
-                      if (date) form.setValue('dob', date.toISOString().slice(0, 10));
+                    onValueChange={(_, date) => {
+                      if (Platform.OS === 'android') setShowDobPicker(false);
+                      if (date) form.setValue('dob', toISODateLocal(date));
                     }}
+                    onDismiss={() => setShowDobPicker(false)}
                   />
                 ) : null}
 
@@ -1061,6 +1067,7 @@ export default function EditMemberScreen() {
                             ₹
                           </Text>
                           <TextInput
+                            ref={amountInputRef}
                             value={amountPaid}
                             onChangeText={setAmountPaid}
                             keyboardType="numeric"
@@ -1079,7 +1086,15 @@ export default function EditMemberScreen() {
                               textAlign: 'left',
                             }}
                           />
-                          <Ionicons name="pencil" size={15} color={colors.primary} />
+                          <Pressable
+                            hitSlop={10}
+                            onPress={(e) => {
+                              e.stopPropagation?.();
+                              amountInputRef.current?.focus();
+                            }}
+                          >
+                            <Ionicons name="pencil" size={15} color={colors.primary} />
+                          </Pressable>
                         </View>
                       ) : (
                         <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 16, color: colors.text }}>
@@ -1157,10 +1172,11 @@ export default function EditMemberScreen() {
                 value={new Date(`${joiningDate}T00:00:00`)}
                 mode="date"
                 display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                onChange={(_, date) => {
-                  setShowDatePicker(Platform.OS === 'ios');
-                  if (date) form.setValue('joining_date', date.toISOString().slice(0, 10));
+                onValueChange={(_, date) => {
+                  if (Platform.OS === 'android') setShowDatePicker(false);
+                  if (date) form.setValue('joining_date', toISODateLocal(date));
                 }}
+                onDismiss={() => setShowDatePicker(false)}
               />
             ) : null}
 
@@ -1175,7 +1191,7 @@ export default function EditMemberScreen() {
                 });
               }}
               style={{
-                marginBottom: 16,
+                marginBottom: 12,
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 12,
@@ -1208,6 +1224,59 @@ export default function EditMemberScreen() {
                 </Text>
               </View>
             </Pressable>
+
+            {isPaid ? (
+              <View style={{ marginBottom: 16 }}>
+                <FieldLabel>Payment mode</FieldLabel>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {([
+                    { key: 'upi' as const, label: 'UPI' },
+                    { key: 'cash' as const, label: 'Cash' },
+                  ]).map((opt) => {
+                    const selected = paymentMode === opt.key;
+                    return (
+                      <Pressable
+                        key={opt.key}
+                        onPress={() => setPaymentMode(opt.key)}
+                        style={{
+                          flex: 1,
+                          position: 'relative',
+                          overflow: 'visible',
+                          alignItems: 'center',
+                          borderRadius: 16,
+                          paddingVertical: 12,
+                          backgroundColor: colors.card,
+                          borderWidth: selected ? 2 : 1,
+                          borderColor: selected ? colors.primary : 'transparent',
+                        }}
+                      >
+                        {selected ? (
+                          <View
+                            style={{
+                              position: 'absolute',
+                              right: -8,
+                              top: -8,
+                              zIndex: 2,
+                              height: 22,
+                              width: 22,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              borderRadius: 11,
+                              backgroundColor: colors.primary,
+                            }}
+                          >
+                            <Ionicons name="checkmark" size={12} color="#FFF" />
+                          </View>
+                        ) : null}
+                        <Text style={{ fontFamily: 'Poppins_500Medium', color: colors.text }}>
+                          {opt.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
 
             <View
               style={{

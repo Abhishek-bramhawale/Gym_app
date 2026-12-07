@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -33,6 +33,7 @@ export default function EditGymProfileScreen() {
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   const uploadProgress = useUploadProgress();
@@ -103,11 +104,13 @@ export default function EditGymProfileScreen() {
   }
 
   async function onSave() {
+    if (savingRef.current) return;
     const trimmed = name.trim();
     if (!trimmed) {
       showToast('Gym name is required');
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     try {
       await saveGymProfile({ gym_name: trimmed, logo_url: logoUrl });
@@ -116,6 +119,7 @@ export default function EditGymProfileScreen() {
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Could not save');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }

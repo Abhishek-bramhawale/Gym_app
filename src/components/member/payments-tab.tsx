@@ -6,7 +6,7 @@ import { ActivityIndicator, Text, View } from 'react-native';
 
 import { PaymentDetailSheet } from '@/components/member/payment-detail-sheet';
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
-import { formatDayMonth } from '@/lib/ist';
+import { calendarDateFromTimestamp, formatDayMonth } from '@/lib/ist';
 import { formatINR } from '@/lib/format';
 import {
   deletePayment,
@@ -132,7 +132,7 @@ export function PaymentsTab({ member }: Props) {
                       <Text className="text-[11px] text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_400Regular' }}>
                         {payment.payment_date
                           ? formatDayMonth(payment.payment_date)
-                          : formatDayMonth(payment.created_at.slice(0, 10))}
+                          : formatDayMonth(calendarDateFromTimestamp(payment.created_at))}
                       </Text>
                     </View>
                   </PressableHighlight>

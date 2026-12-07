@@ -3,7 +3,7 @@ import { Asset } from 'expo-asset';
 import Constants from 'expo-constants';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -71,6 +71,7 @@ export default function OwnerProfileScreen() {
   const [gymName, setGymName] = useState('HI-FI FITNESS');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [viewerUri, setViewerUri] = useState<string | null>(null);
@@ -160,6 +161,8 @@ export default function OwnerProfileScreen() {
   }
 
   async function saveName() {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     try {
       await saveOwnerName(nameDraft);
@@ -169,6 +172,7 @@ export default function OwnerProfileScreen() {
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Could not save name');
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
@@ -293,15 +297,21 @@ export default function OwnerProfileScreen() {
                   </Pressable>
                   <Pressable
                     onPress={() => void saveName()}
+                    disabled={busy}
                     style={{
                       flex: 1,
                       alignItems: 'center',
                       paddingVertical: 12,
                       borderRadius: 999,
                       backgroundColor: colors.primary,
+                      opacity: busy ? 0.7 : 1,
                     }}
                   >
-                    <Text style={{ fontFamily: 'Poppins_600SemiBold', color: '#FFF' }}>Save</Text>
+                    {busy ? (
+                      <ActivityIndicator color="#FFF" size="small" />
+                    ) : (
+                      <Text style={{ fontFamily: 'Poppins_600SemiBold', color: '#FFF' }}>Save</Text>
+                    )}
                   </Pressable>
                 </View>
               </View>

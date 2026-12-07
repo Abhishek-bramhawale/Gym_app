@@ -54,6 +54,7 @@ export default function WhatsAppTemplatesScreen() {
   const [templates, setTemplates] = useState<WhatsAppTemplates>(DEFAULT_WHATSAPP_TEMPLATES);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [selection, setSelection] = useState({ start: 0, end: 0 });
 
   useEffect(() => {
@@ -83,6 +84,8 @@ export default function WhatsAppTemplatesScreen() {
   }
 
   async function onSave() {
+    if (savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     try {
       await saveWhatsAppTemplates(templates);
@@ -90,6 +93,7 @@ export default function WhatsAppTemplatesScreen() {
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Could not save');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }

@@ -1,5 +1,23 @@
 const IST = 'Asia/Kolkata';
 
+/** Calendar YYYY-MM-DD from a Date using local year/month/day (picker-safe; no UTC shift). */
+export function toISODateLocal(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/** Calendar YYYY-MM-DD in IST for a timestamp (avoids UTC day from `.slice(0, 10)`). */
+export function calendarDateFromTimestamp(iso: string): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: IST,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(iso));
+}
+
 /** Today's date in IST as YYYY-MM-DD */
 export function todayIST(): string {
   return new Intl.DateTimeFormat('en-CA', {

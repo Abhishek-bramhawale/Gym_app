@@ -18,7 +18,6 @@ import Svg, {
     Defs,
     G,
     Path,
-    Rect,
     Stop,
     LinearGradient as SvgGradient,
 } from 'react-native-svg';
@@ -33,25 +32,35 @@ import { forceStatusBarStyle } from '@/lib/status-bar';
 import { useAppTheme } from '@/lib/theme-context';
 
 const SCREEN_W = Dimensions.get('window').width;
+const HERO_CONTENT_H = 118;
+
+/** Shared layout so home scroll can tuck cards under the transparent curve. */
+export function useDashboardHeroLayout() {
+  const insets = useSafeAreaInsets();
+  const curve = Math.round(SCREEN_W * 0.055);
+  const bannerH = insets.top + HERO_CONTENT_H + curve;
+  const greetingOverlap = curve + 58;
+  // Rest below the full curve (incl. center dip); scroll still tucks under transparent corners
+  const contentPadTop = bannerH + 10;
+  return { bannerH, curve, greetingOverlap, contentPadTop };
+}
 
 /**
  * Mock-matched hero:
  * - Continuous gentle full-width elliptical bottom (no deep bowl / flat shoulders)
  * - L→R black → vibrant crimson
  * - Soft smoke wisps (low opacity)
- * - Greeting card sits high on the arc with red peeking at the sides
+ * - Corner cutouts are transparent so dashboard cards show through behind the curve
  */
 function HeroBannerSvg({
   width,
   height,
   curve,
-  underFill,
   primary,
 }: {
   width: number;
   height: number;
   curve: number;
-  underFill: string;
   primary: string;
 }) {
   const sideY = height - curve;
@@ -84,11 +93,10 @@ function HeroBannerSvg({
         <Path d={path} />
       </ClipPath>
 
-      {/* Solid fill under curve cutouts (left/right corners) */}
-      <Rect x={0} y={0} width={width} height={height} fill={underFill} />
+      {/* Red shape only — corners stay transparent (no gray/white fill) */}
       <Path d={path} fill="url(#heroLR)" />
 
-      {/* Smoke clipped to red shape so corners stay white */}
+      {/* Smoke clipped to red shape */}
       <G opacity={0.4} clipPath="url(#heroClip)">
         <Path
           d={`M0 ${height * 0.45}
@@ -204,13 +212,7 @@ export function DashboardHero() {
 
   const badgeLabel = unread > 99 ? '99+' : String(unread);
 
-  const curve = Math.round(SCREEN_W * 0.055);
-  const contentH = 118;
-  const bannerH = insets.top + contentH + curve;
-  // How far the greeting sits up into the red (does not pull stats up)
-  const greetingOverlap = curve + 58;
-  const greetingBlockH = 48;
-  const belowBanner = Math.max(12, greetingBlockH - greetingOverlap + 20);
+  const { bannerH, curve, greetingOverlap } = useDashboardHeroLayout();
 
   const iconBtn = {
     height: 40,
@@ -225,11 +227,15 @@ export function DashboardHero() {
 
   return (
     <View
+      pointerEvents="box-none"
       style={{
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
         width: SCREEN_W,
-        height: bannerH + belowBanner,
-        backgroundColor: colors.bg,
-        // Sticky hero sits outside the scroll view — no negative side margin
+        height: bannerH,
+        backgroundColor: 'transparent',
         zIndex: 2,
       }}
     >
@@ -237,7 +243,6 @@ export function DashboardHero() {
         width={SCREEN_W}
         height={bannerH}
         curve={curve}
-        underFill={colors.bg}
         primary={colors.primary}
       />
 

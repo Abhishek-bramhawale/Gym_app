@@ -5,7 +5,10 @@ import { useCallback, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { DashboardHero } from '@/components/home/dashboard-hero';
+import {
+  DashboardHero,
+  useDashboardHeroLayout,
+} from '@/components/home/dashboard-hero';
 import { ProgressRing } from '@/components/home/progress-ring';
 import { RevenueChart } from '@/components/home/revenue-chart';
 import { MemberAvatar } from '@/components/members/member-avatar';
@@ -83,7 +86,8 @@ function StatCard({
 export default function HomeScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
-  const listBottomPad = useFloatingTabBarClearance(8);
+  const listBottomPad = useFloatingTabBarClearance();
+  const { contentPadTop } = useDashboardHeroLayout();
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['dashboard-stats'],
@@ -140,14 +144,12 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={[]}>
-      {/* Hero + greeting stay pinned; dashboard body scrolls underneath */}
-      <DashboardHero />
-
+      {/* Full-bleed scroll sits under transparent curve corners */}
       <ScrollView
         style={{ flex: 1, backgroundColor: colors.bg }}
         contentContainerStyle={{
           paddingHorizontal: 16,
-          paddingTop: 12,
+          paddingTop: contentPadTop,
           paddingBottom: listBottomPad,
         }}
         showsVerticalScrollIndicator={false}
@@ -157,6 +159,7 @@ export default function HomeScreen() {
             onRefresh={() => void onRefresh()}
             tintColor={colors.primary}
             colors={[colors.primary]}
+            progressViewOffset={contentPadTop}
           />
         }
       >
@@ -464,6 +467,9 @@ export default function HomeScreen() {
           </>
         ) : null}
       </ScrollView>
+
+      {/* Overlay hero — transparent corners let cards show behind the curve */}
+      <DashboardHero />
     </SafeAreaView>
   );
 }

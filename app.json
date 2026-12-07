@@ -67,7 +67,9 @@
         "expo-build-properties",
         {
           "android": {
-            "buildArchs": ["arm64-v8a"],
+            "buildArchs": [
+              "arm64-v8a"
+            ],
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
             "enableBundleCompression": true,
@@ -92,6 +94,12 @@
         "projectId": "e08f814c-2178-4b7d-a282-5e64b2de2a42"
       }
     },
-    "owner": "hififitness"
+    "owner": "hififitness",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/e08f814c-2178-4b7d-a282-5e64b2de2a42"
+    }
   }
 }

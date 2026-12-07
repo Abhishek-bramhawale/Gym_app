@@ -34,7 +34,7 @@ import { ageFromDob } from '@/lib/add-days';
 import { UploadAbortedError } from '@/lib/cloudinary';
 import { openCall, openWhatsApp } from '@/lib/contact';
 import { formatINR } from '@/lib/format';
-import { formatDayMonth, todayIST } from '@/lib/ist';
+import { calendarDateFromTimestamp, formatDayMonth, todayIST } from '@/lib/ist';
 import { pickFromGallery } from '@/lib/image';
 import { planLabel, signedUpLabel } from '@/lib/member-status';
 import { deleteMemberCompletely } from '@/lib/queries/delete-member';
@@ -301,7 +301,9 @@ export default function MemberProfileScreen() {
       return 'Paused';
     }
     if (data.status === 'new') {
-      const joined = formatDayMonth(data.joining_date ?? data.created_at.slice(0, 10));
+      const joined = formatDayMonth(
+        data.joining_date ?? calendarDateFromTimestamp(data.created_at)
+      );
       // Short day+month only, e.g. "5 Dec"
       const shortJoined = joined.replace(/\s+\d{4}$/, '');
       return `New · joined on ${shortJoined}`;
@@ -808,7 +810,9 @@ export default function MemberProfileScreen() {
                     <MaterialCommunityIcons name="calendar-plus" size={18} color={colors.text} />
                   }
                   title="Joining date"
-                  value={formatDayMonth(data.joining_date ?? data.created_at.slice(0, 10))}
+                  value={formatDayMonth(
+                    data.joining_date ?? calendarDateFromTimestamp(data.created_at)
+                  )}
                   colors={colors}
                 />
                 <DetailRow

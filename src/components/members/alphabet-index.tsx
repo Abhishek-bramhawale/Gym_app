@@ -51,7 +51,7 @@ export function AlphabetIndex({
   bottomInset,
 }: Props) {
   const { colors, isDark } = useAppTheme();
-  const tabClearance = useFloatingTabBarClearance(8);
+  const tabClearance = useFloatingTabBarClearance();
   const bottomClearance = bottomInset ?? tabClearance;
   const [previewLetter, setPreviewLetter] = useState<string | null>(null);
   const previewY = useSharedValue(0);

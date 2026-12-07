@@ -20,7 +20,7 @@ import {
 import { MemberAvatar } from '@/components/members/member-avatar';
 import { DetailCardSkeleton } from '@/components/ui/skeleton';
 import { formatINR } from '@/lib/format';
-import { formatDayMonth } from '@/lib/ist';
+import { calendarDateFromTimestamp, formatDayMonth } from '@/lib/ist';
 import {
   deletePayment,
   fetchPaymentById,
@@ -134,7 +134,7 @@ export default function ReceiptScreen() {
 
   const receiptDate = data.payment_date
     ? formatDayMonth(data.payment_date)
-    : formatDayMonth(data.created_at.slice(0, 10));
+    : formatDayMonth(calendarDateFromTimestamp(data.created_at));
   const mode = data.payment_mode ? data.payment_mode.toUpperCase() : null;
 
   return (

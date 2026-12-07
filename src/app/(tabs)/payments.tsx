@@ -25,7 +25,13 @@ import { ListSkeleton } from '@/components/ui/skeleton';
 import { useListEndHaptic } from '@/hooks/use-list-end-haptic';
 import { useFloatingTabBarClearance } from '@/lib/floating-tab-bar';
 import { formatINR } from '@/lib/format';
-import { addDaysISO, currentYearMonthIST, formatDayMonth, todayIST } from '@/lib/ist';
+import {
+  addDaysISO,
+  calendarDateFromTimestamp,
+  currentYearMonthIST,
+  formatDayMonth,
+  todayIST,
+} from '@/lib/ist';
 import { supabase } from '@/lib/supabase';
 import { useAppTheme } from '@/lib/theme-context';
 
@@ -79,7 +85,7 @@ function memberName(p: RecentPayment): string {
 }
 
 function paymentDay(p: RecentPayment): string {
-  return p.payment_date ?? p.created_at.slice(0, 10);
+  return p.payment_date ?? calendarDateFromTimestamp(p.created_at);
 }
 
 function dateRangeStart(range: PaymentFilters['dateRange']): string | null {
@@ -154,7 +160,7 @@ export default function PaymentsScreen() {
   const [appliedFilters, setAppliedFilters] = useState<PaymentFilters>(DEFAULT_PAYMENT_FILTERS);
   const [modeChip, setModeChip] = useState<'all' | 'cash' | 'upi'>('all');
   const onListEndHaptic = useListEndHaptic();
-  const listBottomPad = useFloatingTabBarClearance(8);
+  const listBottomPad = useFloatingTabBarClearance();
 
   const { data = [], isLoading, error, refetch } = useQuery({
     queryKey: ['payments-recent'],

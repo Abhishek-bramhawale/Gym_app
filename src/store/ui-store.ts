@@ -11,7 +11,7 @@ type UiStore = {
   closeQuickActions: () => void;
   toggleQuickActions: () => void;
   toast: Toast | null;
-  showToast: (message: string) => void;
+  showToast: (message: string, durationMs?: number) => void;
   clearToast: () => void;
 };
 
@@ -21,12 +21,12 @@ export const useUiStore = create<UiStore>((set, get) => ({
   closeQuickActions: () => set({ quickActionsOpen: false }),
   toggleQuickActions: () => set({ quickActionsOpen: !get().quickActionsOpen }),
   toast: null,
-  showToast: (message) => {
+  showToast: (message, durationMs = 2200) => {
     const id = Date.now();
     set({ toast: { message, id } });
     setTimeout(() => {
       if (get().toast?.id === id) set({ toast: null });
-    }, 2200);
+    }, durationMs);
   },
   clearToast: () => set({ toast: null }),
 }));

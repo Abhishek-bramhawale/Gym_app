@@ -21,6 +21,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SplashIntro } from '@/components/ui/splash-intro';
 import { AppToast } from '@/components/ui/toast';
 import { ANDROID_NAV_BAR_BG, applyAndroidAppNavBar } from '@/lib/android-nav-bar';
+import { checkAndNotifyAppUpdate } from '@/lib/app-update-notify';
 import { floatingTabBarBottomPad } from '@/lib/floating-tab-bar';
 import {
     getNotificationScreenFromData,
@@ -110,8 +111,8 @@ function RootNavigator() {
 
   const showToast = useUiStore((s) => s.showToast);
 
-  // Push setup runs only AFTER the splash is gone (never during the animation),
-  // when the JS thread is idle, and not in Expo Go (remote push is unavailable there).
+  // Push + OTA check run only AFTER the splash is gone (never during the animation),
+  // when the JS thread is idle, and not in Expo Go.
   // InteractionManager was removed in RN 0.87 — use requestIdleCallback instead.
   useEffect(() => {
     if (!session || !splashDone) return;
@@ -134,8 +135,12 @@ function RootNavigator() {
               .catch((err) => {
                 console.warn('[push]', err);
               });
+
+            void checkAndNotifyAppUpdate({ showToast }).catch((err) => {
+              console.warn('[app-update]', err);
+            });
           } catch (err) {
-            console.warn('[push]', err);
+            console.warn('[boot-idle]', err);
           }
         }, 800);
       },
@@ -229,6 +234,7 @@ function RootNavigator() {
           <Stack.Screen name="edit-gym-profile" />
           <Stack.Screen name="change-password" />
           <Stack.Screen name="owner-profile" />
+          <Stack.Screen name="app-updates" />
         </Stack>
         {splashDone ? <AppToast /> : null}
       </View>

@@ -13,9 +13,9 @@ export default function TabsLayout() {
   return (
     <>
       <Tabs
-        // Keep both tabs mounted during reverse slides so the outgoing page
-        // stays visible under the fading incoming page (avoids a blank snap).
-        detachInactiveScreens={false}
+        // Detach inactive screens to force clean re-mount on focus
+        // This prevents stale state issues when navigating between tabs
+        detachInactiveScreens={true}
         tabBar={(props) => <FloatingTabBar {...(props as any)} />}
         screenOptions={{
           headerShown: false,

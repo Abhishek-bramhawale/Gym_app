@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
+import { isRunningInExpoGo } from 'expo';
 import { Image } from 'expo-image';
-import * as Updates from 'expo-updates';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
@@ -13,6 +13,16 @@ import { loadGymProfile } from '@/lib/settings-storage';
 import { supabase } from '@/lib/supabase';
 import { useAppTheme } from '@/lib/theme-context';
 import { getPreset } from '@/lib/theme-presets';
+
+// Only import expo-updates outside Expo Go (where OTA updates are supported)
+let Updates: typeof import('expo-updates') | null = null;
+if (!isRunningInExpoGo()) {
+  try {
+    Updates = require('expo-updates');
+  } catch {
+    // ignore
+  }
+}
 
 function formatUpdateWhenIST(date: Date | null | undefined): string | null {
   if (!date) return null;
@@ -33,9 +43,12 @@ export default function MoreScreen() {
   const [gymName, setGymName] = useState('HI-FI FITNESS');
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const updateSubtitle = useMemo(() => {
+    if (!Updates) {
+      return 'Development build';
+    }
     const when = formatUpdateWhenIST(Updates.createdAt);
     if (Updates.isEmbeddedLaunch) {
-      return when ? `Built-in APK · ${when}` : 'Built-in APK · check for OTA';
+      return when ? `Built-in APK · ${when}` : 'Built-in OTA';
     }
     return when ? `OTA · updated ${when}` : 'OTA update installed';
   }, []);

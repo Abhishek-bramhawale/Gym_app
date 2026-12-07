@@ -1,20 +1,30 @@
 import { Ionicons } from '@expo/vector-icons';
-import * as Updates from 'expo-updates';
+import { isRunningInExpoGo } from 'expo';
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
+    ActivityIndicator,
+    Alert,
+    Platform,
+    Pressable,
+    ScrollView,
+    Text,
+    View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { useAppTheme } from '@/lib/theme-context';
+
+// Only import expo-updates outside Expo Go
+let Updates: typeof import('expo-updates') | null = null;
+if (!isRunningInExpoGo()) {
+  try {
+    Updates = require('expo-updates');
+  } catch {
+    // ignore
+  }
+}
 
 function formatWhenIST(date: Date | null | undefined): string {
   if (!date) return 'Unknown';
@@ -58,6 +68,19 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 export default function AppUpdatesScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
+  
+  // Get update state if available, otherwise provide defaults
+  const updateState = Updates?.useUpdates?.() ?? {
+    currentlyRunning: { isEmbeddedLaunch: true, createdAt: null, manifest: null },
+    isUpdateAvailable: false,
+    isUpdatePending: false,
+    isChecking: false,
+    isDownloading: false,
+    checkError: null,
+    downloadError: null,
+    availableUpdate: null,
+  };
+
   const {
     currentlyRunning,
     isUpdateAvailable,
@@ -67,7 +90,7 @@ export default function AppUpdatesScreen() {
     checkError,
     downloadError,
     availableUpdate,
-  } = Updates.useUpdates();
+  } = updateState;
 
   const [busy, setBusy] = useState(false);
 
@@ -77,10 +100,10 @@ export default function AppUpdatesScreen() {
     : null;
 
   const updatesSupported =
-    Platform.OS !== 'web' && Updates.isEnabled && !__DEV__;
+    Platform.OS !== 'web' && Updates && Updates.isEnabled && !__DEV__;
 
   const check = useCallback(async () => {
-    if (!updatesSupported || busy) return;
+    if (!updatesSupported || busy || !Updates) return;
     setBusy(true);
     try {
       const result = await Updates.checkForUpdateAsync();
@@ -98,7 +121,7 @@ export default function AppUpdatesScreen() {
   }, [busy, updatesSupported]);
 
   const downloadAndRestart = useCallback(async () => {
-    if (!updatesSupported || busy) return;
+    if (!updatesSupported || busy || !Updates) return;
     setBusy(true);
     try {
       const result = await Updates.fetchUpdateAsync();
@@ -185,7 +208,7 @@ export default function AppUpdatesScreen() {
           <View style={{ height: 1, backgroundColor: colors.border }} />
           <InfoRow
             label="Updated / published"
-            value={formatWhenIST(currentlyRunning.createdAt ?? Updates.createdAt)}
+            value={formatWhenIST(currentlyRunning.createdAt ?? Updates?.createdAt)}
           />
           <View style={{ height: 1, backgroundColor: colors.border }} />
           <InfoRow
@@ -195,17 +218,17 @@ export default function AppUpdatesScreen() {
           <View style={{ height: 1, backgroundColor: colors.border }} />
           <InfoRow
             label="Update ID"
-            value={shortId(currentlyRunning.updateId ?? Updates.updateId)}
+            value={shortId(currentlyRunning.updateId ?? Updates?.updateId)}
           />
           <View style={{ height: 1, backgroundColor: colors.border }} />
           <InfoRow
             label="Channel"
-            value={currentlyRunning.channel ?? Updates.channel ?? '—'}
+            value={currentlyRunning.channel ?? Updates?.channel ?? '—'}
           />
           <View style={{ height: 1, backgroundColor: colors.border }} />
           <InfoRow
             label="Runtime"
-            value={currentlyRunning.runtimeVersion ?? Updates.runtimeVersion ?? '—'}
+            value={currentlyRunning.runtimeVersion ?? Updates?.runtimeVersion ?? '—'}
           />
         </View>
 

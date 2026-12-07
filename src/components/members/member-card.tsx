@@ -159,7 +159,6 @@ export function MemberCard({ member }: Props) {
   return (
     <View
       style={{
-        marginBottom: 10,
         borderRadius: 20,
         overflow: 'hidden',
         backgroundColor: colors.bg,

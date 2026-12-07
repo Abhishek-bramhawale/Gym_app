@@ -106,5 +106,7 @@ export async function registerForPushNotifications(): Promise<PushRegisterResult
 export function getNotificationScreenFromData(data: unknown): string | null {
   if (!data || typeof data !== 'object') return null;
   const screen = (data as { screen?: unknown }).screen;
-  return screen === 'notifications' ? '/notifications' : null;
+  if (screen === 'app-updates') return '/app-updates';
+  if (screen === 'notifications') return '/notifications';
+  return null;
 }

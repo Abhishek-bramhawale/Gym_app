@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { ANDROID_NAV_BAR_BG } from '@/lib/android-nav-bar';
-import { FLOATING_TAB_BAR_BODY, floatingTabBarBottomPad } from '@/lib/floating-tab-bar';
+import { FLOATING_TAB_BAR_BODY, FLOATING_TAB_BAR_MIN_BOTTOM_INSET, floatingTabBarBottomPad } from '@/lib/floating-tab-bar';
 import { useAppTheme } from '@/lib/theme-context';
 import { useUiStore } from '@/store/ui-store';
 
@@ -122,7 +122,7 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
         }}
       />
       {/* System-nav band — only when the OS reports a real inset (edge-to-edge) */}
-      {Platform.OS === 'android' && bottomPad > 12 ? (
+      {Platform.OS === 'android' && bottomPad > FLOATING_TAB_BAR_MIN_BOTTOM_INSET + 4 ? (
         <View
           pointerEvents="none"
           style={{
@@ -130,7 +130,7 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
             left: 0,
             right: 0,
             bottom: 0,
-            height: bottomPad,
+            height: bottomPad - FLOATING_TAB_BAR_MIN_BOTTOM_INSET,
             backgroundColor: ANDROID_NAV_BAR_BG,
           }}
         />

@@ -368,7 +368,6 @@ export default function MembersScreen() {
             extraData={listBottomPad}
             keyExtractor={(item) => item.id}
             contentContainerStyle={{
-              flexGrow: 1,
               paddingLeft: 16,
               paddingRight: showAlphabetIndex
                 ? 16 +
@@ -376,7 +375,9 @@ export default function MembersScreen() {
                     ? ALPHABET_INDEX_GUTTER_EXPANDED
                     : ALPHABET_INDEX_GUTTER_COLLAPSED)
                 : 16,
-              paddingBottom: listBottomPad,
+              paddingBottom: listBottomPad + 75,
+              gap: 10,
+              flexGrow: 1,
             }}
             renderItem={({ item }) => <MemberCard member={item} />}
             onScroll={onListEndHaptic}

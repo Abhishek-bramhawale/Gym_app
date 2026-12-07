@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
+import * as Updates from 'expo-updates';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -13,12 +14,31 @@ import { supabase } from '@/lib/supabase';
 import { useAppTheme } from '@/lib/theme-context';
 import { getPreset } from '@/lib/theme-presets';
 
+function formatUpdateWhenIST(date: Date | null | undefined): string | null {
+  if (!date) return null;
+  return `${new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  }).format(date)} IST`;
+}
+
 export default function MoreScreen() {
   const router = useRouter();
   const { colors, presetId, mode } = useAppTheme();
   const listBottomPad = useFloatingTabBarClearance();
   const [gymName, setGymName] = useState('HI-FI FITNESS');
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const updateSubtitle = useMemo(() => {
+    const when = formatUpdateWhenIST(Updates.createdAt);
+    if (Updates.isEmbeddedLaunch) {
+      return when ? `Built-in APK · ${when}` : 'Built-in APK · check for OTA';
+    }
+    return when ? `OTA · updated ${when}` : 'OTA update installed';
+  }, []);
 
   useEffect(() => {
     void loadGymProfile().then((p) => {
@@ -154,6 +174,38 @@ export default function MoreScreen() {
             subtitle="Database, storage & Cloudinary"
             onPress={() => router.push('/usage')}
             last
+          />
+        </View>
+
+        {/* App updates */}
+        <Text
+          style={{
+            fontFamily: 'Poppins_600SemiBold',
+            fontSize: 13,
+            color: colors.muted,
+            marginBottom: 8,
+            marginLeft: 4,
+          }}
+        >
+          App
+        </Text>
+        <View
+          style={{
+            backgroundColor: colors.card,
+            borderRadius: 24,
+            overflow: 'hidden',
+            marginBottom: 16,
+          }}
+        >
+          <SettingsRow
+            first
+            last
+            icon="cloud-upload"
+            iconColor="#FFFFFF"
+            iconBg="#0EA5E9"
+            title="App updates"
+            subtitle={updateSubtitle}
+            onPress={() => router.push('/app-updates')}
           />
         </View>
 

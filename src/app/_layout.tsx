@@ -1,11 +1,11 @@
 import '@/global.css';
 
 import {
-  Poppins_400Regular,
-  Poppins_500Medium,
-  Poppins_600SemiBold,
-  Poppins_700Bold,
-  useFonts,
+    Poppins_400Regular,
+    Poppins_500Medium,
+    Poppins_600SemiBold,
+    Poppins_700Bold,
+    useFonts,
 } from '@expo-google-fonts/poppins';
 import { Session } from '@supabase/supabase-js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -23,8 +23,8 @@ import { AppToast } from '@/components/ui/toast';
 import { ANDROID_NAV_BAR_BG, applyAndroidAppNavBar } from '@/lib/android-nav-bar';
 import { floatingTabBarBottomPad } from '@/lib/floating-tab-bar';
 import {
-  getNotificationScreenFromData,
-  registerForPushNotifications,
+    getNotificationScreenFromData,
+    registerForPushNotifications,
 } from '@/lib/push-notifications';
 import { syncStatusBarFromTheme } from '@/lib/status-bar';
 import { supabase } from '@/lib/supabase';

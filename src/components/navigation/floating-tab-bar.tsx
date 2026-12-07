@@ -5,11 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { ANDROID_NAV_BAR_BG } from '@/lib/android-nav-bar';
-import {
-  FLOATING_TAB_BAR_BODY,
-  floatingTabBarBottomPad,
-  floatingTabBarOverlayHeight,
-} from '@/lib/floating-tab-bar';
+import { FLOATING_TAB_BAR_BODY, floatingTabBarBottomPad } from '@/lib/floating-tab-bar';
 import { useAppTheme } from '@/lib/theme-context';
 import { useUiStore } from '@/store/ui-store';
 
@@ -59,7 +55,6 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
   const closeQuick = useUiStore((s) => s.closeQuickActions);
   // Max of both inset sources — RN tab insets and safe-area can disagree on Android
   const bottomPad = floatingTabBarBottomPad(Math.max(insets.bottom, safeInsets.bottom));
-  const overlayHeight = floatingTabBarOverlayHeight(Math.max(insets.bottom, safeInsets.bottom));
 
   const left = TABS.slice(0, 2);
   const right = TABS.slice(2);
@@ -114,20 +109,20 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
         elevation: 100,
       }}
     >
-      {/* Full-width page-colored mask so list rows never peek around the pill */}
+      {/* Page-color band behind the pill only (not over the +) */}
       <View
         pointerEvents="none"
         style={{
           position: 'absolute',
           left: 0,
           right: 0,
-          bottom: 0,
-          height: overlayHeight,
+          bottom: bottomPad,
+          height: FLOATING_TAB_BAR_BODY,
           backgroundColor: colors.bg,
         }}
       />
-      {/* Opaque strip under the 3 system nav buttons */}
-      {Platform.OS === 'android' ? (
+      {/* System-nav band — only when the OS reports a real inset (edge-to-edge) */}
+      {Platform.OS === 'android' && bottomPad > 12 ? (
         <View
           pointerEvents="none"
           style={{
@@ -140,7 +135,14 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
           }}
         />
       ) : null}
-      <View style={{ height: FLOATING_TAB_BAR_BODY, justifyContent: 'flex-end' }}>
+      <View
+        style={{
+          height: FLOATING_TAB_BAR_BODY,
+          justifyContent: 'flex-end',
+          overflow: 'visible',
+          zIndex: 1,
+        }}
+      >
         <View
           style={{
             height: 64,
@@ -155,6 +157,7 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
             shadowRadius: 16,
             shadowOffset: { width: 0, height: 6 },
             elevation: 14,
+            zIndex: 1,
           }}
         >
           {left.map((tab) => (
@@ -166,6 +169,7 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
           ))}
         </View>
 
+        {/* Elevation must beat the pill (14) or Android 9 draws + behind the white bar */}
         <PressableHighlight
           accessibilityRole="button"
           accessibilityLabel={quickOpen ? 'Close quick actions' : 'Open quick actions'}
@@ -180,7 +184,8 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets }: Floati
             alignItems: 'center',
             justifyContent: 'center',
             backgroundColor: colors.primary,
-            elevation: 8,
+            elevation: 28,
+            zIndex: 20,
             shadowColor: colors.primary,
             shadowOpacity: 0.35,
             shadowRadius: 8,

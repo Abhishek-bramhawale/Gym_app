@@ -40,6 +40,9 @@ const QUICK_CHIPS = [
   { key: 'Evening', label: 'Evening' },
 ] as const;
 
+/** Must match tabs `_layout` shift duration — FlatList laid out mid-animation gets wrong bottom inset on Android. */
+const TAB_TRANSITION_MS = 300;
+
 function applyFilters(
   members: MemberWithMembership[],
   search: string,
@@ -112,15 +115,18 @@ export default function MembersScreen() {
   });
   const [refreshing, setRefreshing] = useState(false);
   const [indexExpanded, setIndexExpanded] = useState(true);
+  const [listReady, setListReady] = useState(false);
   const listRef = useRef<FlatList<MemberWithMembership>>(null);
   const onListEndHaptic = useListEndHaptic();
-  // Must clear floating tab bar + Android system nav (shared helper)
   const listBottomPad = useFloatingTabBarClearance();
 
   useFocusEffect(
     useCallback(() => {
       void refetch();
-    }, [refetch])
+      if (listReady) return;
+      const t = setTimeout(() => setListReady(true), TAB_TRANSITION_MS);
+      return () => clearTimeout(t);
+    }, [refetch, listReady])
   );
 
   async function onRefresh() {
@@ -347,12 +353,19 @@ export default function MembersScreen() {
             Couldn’t load members. Tap to retry.
           </Text>
         </Pressable>
+      ) : !listReady ? (
+        <View style={{ flex: 1, paddingHorizontal: 16, paddingBottom: listBottomPad }}>
+          {Array.from({ length: 8 }).map((_, i) => (
+            <MemberCardSkeleton key={`wait-${i}`} />
+          ))}
+        </View>
       ) : (
         <View style={{ flex: 1 }}>
           <FlatList
             ref={listRef}
-            style={{ flex: 1 }}
+            style={{ flex: 1, backgroundColor: colors.bg }}
             data={filtered}
+            extraData={listBottomPad}
             keyExtractor={(item) => item.id}
             contentContainerStyle={{
               flexGrow: 1,
@@ -377,6 +390,7 @@ export default function MembersScreen() {
                 colors={[colors.primary]}
               />
             }
+            ListFooterComponent={<View style={{ height: 8 }} />}
             ListEmptyComponent={
               <Text
                 style={{

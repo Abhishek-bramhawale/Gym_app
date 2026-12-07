@@ -5,13 +5,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 export const FLOATING_TAB_BAR_BODY = 72;
 
 /**
- * Minimum system-nav inset when the OS under-reports (common with Android
- * 3-button nav / edge-to-edge). Keep in sync with FloatingTabBar bottom pad.
+ * Floor when the OS reports 0 bottom inset.
+ * - Edge-to-edge Android 15+: real inset is used (often ~48).
+ * - Older Android (e.g. 9): inset is often 0 because the app window
+ *   already sits above the system nav — only a small lift is needed.
  */
-export const FLOATING_TAB_BAR_MIN_BOTTOM_INSET = Platform.OS === 'android' ? 48 : 10;
+export const FLOATING_TAB_BAR_MIN_BOTTOM_INSET = Platform.OS === 'android' ? 12 : 10;
 
-/** Default gap so the last list row fully clears the bar backdrop. */
-export const FLOATING_TAB_BAR_DEFAULT_GAP = 16;
+/**
+ * Extra scroll padding above the overlay so the last row fully clears
+ * the white pill (not just the math height).
+ */
+export const FLOATING_TAB_BAR_DEFAULT_GAP = 40;
 
 /** Bottom padding under the floating pill (system nav / home indicator). */
 export function floatingTabBarBottomPad(bottomInset: number): number {

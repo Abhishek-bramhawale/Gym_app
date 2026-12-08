@@ -34,9 +34,12 @@ yarn-error.*
 .env
 .env*.local
 
-# Google / Firebase secrets (client google-services.json is OK to commit)
+# Google / Firebase secrets (client google-services.json is OK to commit — needed for FCM/EAS)
 google-service-account.json
 *-firebase-adminsdk*.json
+
+# Supabase CLI local link metadata (project ref, pooler host — do not publish)
+supabase/.temp/
 
 # typescript
 *.tsbuildinfo

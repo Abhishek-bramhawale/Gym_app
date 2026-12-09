@@ -4,7 +4,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useNavigation, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
     ActivityIndicator,
@@ -66,12 +66,12 @@ export default function AddMemberScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const queryClient = useQueryClient();
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
   const showToast = useUiStore((s) => s.showToast);
   const allowLeaveRef = useRef(false);
   const dirtyRef = useRef(false);
   const savingRef = useRef(false);
-  const amountInputRef = useRef<TextInput>(null);
+  const amountInputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
@@ -188,9 +188,21 @@ export default function AddMemberScreen() {
     return () => sub.remove();
   }, [cameraOpen, photoViewerOpen, requestLeave]);
 
-  // Intercept stack pop / iOS swipe-back
+  // Intercept stack pop / iOS swipe-back.
+  // expo-router's typed nav omits stack `beforeRemove`; it's available at runtime.
   useEffect(() => {
-    const unsubscribe = navigation.addListener('beforeRemove', (e) => {
+    type BeforeRemoveEvent = {
+      preventDefault: () => void;
+      data?: { action?: object };
+    };
+    const nav = navigation as unknown as {
+      addListener: (
+        event: 'beforeRemove',
+        cb: (e: BeforeRemoveEvent) => void
+      ) => () => void;
+      dispatch: (action: object) => void;
+    };
+    const unsubscribe = nav.addListener('beforeRemove', (e) => {
       if (allowLeaveRef.current) return;
       if (!dirtyRef.current) return;
       e.preventDefault();
@@ -202,7 +214,7 @@ export default function AddMemberScreen() {
           onPress: () => {
             allowLeaveRef.current = true;
             const action = e.data?.action;
-            if (action) navigation.dispatch(action);
+            if (action) nav.dispatch(action);
             else leaveScreen();
           },
         },
@@ -346,36 +358,59 @@ export default function AddMemberScreen() {
       ? endDateFromStart(joiningDate, selectedPlan.duration_months)
       : null;
 
-  const inputBg = 'rounded-2xl bg-app-chip px-4 py-3.5 dark:bg-dark-elevated';
+  const fieldBg = {
+    backgroundColor: colors.elevated,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  } as const;
 
   return (
-    <SafeAreaView className="flex-1 bg-app-bg dark:bg-dark-bg">
-      <View className="flex-row items-center gap-3 px-4 pb-2 pt-1">
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+          paddingHorizontal: 16,
+          paddingBottom: 8,
+          paddingTop: 4,
+        }}
+      >
         <Pressable
           onPress={requestLeave}
-          className="h-10 w-10 items-center justify-center rounded-xl bg-app-chip dark:bg-dark-elevated"
+          style={{
+            height: 40,
+            width: 40,
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderRadius: 12,
+            backgroundColor: colors.elevated,
+          }}
         >
-          <Ionicons name="arrow-back" size={20} color={isDark ? '#FFF' : '#1A1A1A'} />
+          <Ionicons name="arrow-back" size={20} color={colors.text} />
         </Pressable>
-        <Text
-          className="text-xl text-app-text dark:text-white"
-          style={{ fontFamily: 'Poppins_700Bold' }}
-        >
+        <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 20, color: colors.text }}>
           Add Member
         </Text>
       </View>
 
       <KeyboardAwareScrollView
-        className="flex-1 px-4"
-        contentContainerStyle={{ paddingBottom: 28 }}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 28 }}
       >
         <StepIndicator step={step} onStepPress={(index) => void onStepPress(index)} />
 
         {step === 0 ? (
-          <View className="items-center pt-4">
+          <View style={{ alignItems: 'center', paddingTop: 16 }}>
             <Pressable
-              className="mb-6 h-56 w-56 items-center justify-center rounded-full"
               style={{
+                marginBottom: 24,
+                height: 224,
+                width: 224,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: 112,
                 borderWidth: 4,
                 borderColor: colors.primary,
                 shadowColor: colors.primary,
@@ -394,74 +429,144 @@ export default function AddMemberScreen() {
                   contentFit="cover"
                 />
               ) : (
-                <View className="h-52 w-52 items-center justify-center rounded-full bg-app-chip dark:bg-dark-elevated">
-                  <Ionicons name="person" size={64} color="#9CA3AF" />
+                <View
+                  style={{
+                    height: 208,
+                    width: 208,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: 104,
+                    backgroundColor: colors.elevated,
+                  }}
+                >
+                  <Ionicons name="person" size={64} color={colors.muted} />
                 </View>
               )}
             </Pressable>
-            <Text
-              className="text-xl text-app-text dark:text-white"
-              style={{ fontFamily: 'Poppins_700Bold' }}
-            >
+            <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 20, color: colors.text }}>
               Take profile photo
             </Text>
             <Text
-              className="mt-1 text-sm text-app-muted dark:text-dark-muted"
-              style={{ fontFamily: 'Poppins_400Regular' }}
+              style={{
+                marginTop: 4,
+                fontFamily: 'Poppins_400Regular',
+                fontSize: 14,
+                color: colors.muted,
+              }}
             >
               {photoUri
                 ? 'Tap photo to view · use buttons to change or remove'
                 : 'Make sure the face is clearly visible'}
             </Text>
 
-            <View className="mt-10 w-full flex-row items-end justify-between px-4">
-              <Pressable className="items-center" onPress={onGallery}>
-                <View className="h-14 w-14 items-center justify-center rounded-full bg-app-chip dark:bg-dark-elevated">
-                  <Ionicons name="images" size={22} color={isDark ? '#FFF' : '#1A1A1A'} />
+            <View
+              style={{
+                marginTop: 40,
+                width: '100%',
+                flexDirection: 'row',
+                alignItems: 'flex-end',
+                justifyContent: 'space-between',
+                paddingHorizontal: 16,
+              }}
+            >
+              <Pressable style={{ alignItems: 'center' }} onPress={onGallery}>
+                <View
+                  style={{
+                    height: 56,
+                    width: 56,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: 28,
+                    backgroundColor: colors.elevated,
+                  }}
+                >
+                  <Ionicons name="images" size={22} color={colors.text} />
                 </View>
                 <Text
-                  className="mt-2 text-xs text-app-text dark:text-white"
-                  style={{ fontFamily: 'Poppins_500Medium' }}
+                  style={{
+                    marginTop: 8,
+                    fontFamily: 'Poppins_500Medium',
+                    fontSize: 12,
+                    color: colors.text,
+                  }}
                 >
                   {photoUri ? 'Change' : 'Gallery'}
                 </Text>
               </Pressable>
 
-              <Pressable className="items-center" onPress={onCapture}>
+              <Pressable style={{ alignItems: 'center' }} onPress={onCapture}>
                 <View
-                  className="h-20 w-20 items-center justify-center rounded-full"
-                  style={{ borderWidth: 4, borderColor: '#FFFFFF', backgroundColor: colors.primary }}
+                  style={{
+                    height: 80,
+                    width: 80,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: 40,
+                    borderWidth: 4,
+                    borderColor: '#FFFFFF',
+                    backgroundColor: colors.primary,
+                  }}
                 >
                   <Ionicons name="camera" size={30} color="#FFFFFF" />
                 </View>
                 <Text
-                  className="mt-2 text-xs text-app-text dark:text-white"
-                  style={{ fontFamily: 'Poppins_500Medium' }}
+                  style={{
+                    marginTop: 8,
+                    fontFamily: 'Poppins_500Medium',
+                    fontSize: 12,
+                    color: colors.text,
+                  }}
                 >
                   {photoUri ? 'Retake' : 'Capture'}
                 </Text>
               </Pressable>
 
               {photoUri ? (
-                <Pressable className="items-center" onPress={() => setPhotoUri(null)}>
-                  <View className="h-14 w-14 items-center justify-center rounded-full bg-app-chip dark:bg-dark-elevated">
+                <Pressable style={{ alignItems: 'center' }} onPress={() => setPhotoUri(null)}>
+                  <View
+                    style={{
+                      height: 56,
+                      width: 56,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: 28,
+                      backgroundColor: colors.elevated,
+                    }}
+                  >
                     <Ionicons name="trash-outline" size={22} color={colors.primary} />
                   </View>
                   <Text
-                    className="mt-2 text-xs text-app-text dark:text-white"
-                    style={{ fontFamily: 'Poppins_500Medium' }}
+                    style={{
+                      marginTop: 8,
+                      fontFamily: 'Poppins_500Medium',
+                      fontSize: 12,
+                      color: colors.text,
+                    }}
                   >
                     Remove
                   </Text>
                 </Pressable>
               ) : (
-                <Pressable className="items-center" onPress={goDetails}>
-                  <View className="h-14 w-14 items-center justify-center rounded-full bg-app-chip dark:bg-dark-elevated">
-                    <Ionicons name="arrow-forward" size={22} color={isDark ? '#FFF' : '#1A1A1A'} />
+                <Pressable style={{ alignItems: 'center' }} onPress={goDetails}>
+                  <View
+                    style={{
+                      height: 56,
+                      width: 56,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: 28,
+                      backgroundColor: colors.elevated,
+                    }}
+                  >
+                    <Ionicons name="arrow-forward" size={22} color={colors.text} />
                   </View>
                   <Text
-                    className="mt-2 text-xs text-app-text dark:text-white"
-                    style={{ fontFamily: 'Poppins_500Medium' }}
+                    style={{
+                      marginTop: 8,
+                      fontFamily: 'Poppins_500Medium',
+                      fontSize: 12,
+                      color: colors.text,
+                    }}
                   >
                     Skip
                   </Text>
@@ -471,11 +576,17 @@ export default function AddMemberScreen() {
 
             {photoUri ? (
               <Pressable
-                className="mt-8 w-full items-center rounded-full py-3.5"
-                style={{ backgroundColor: colors.primary }}
+                style={{
+                  marginTop: 32,
+                  width: '100%',
+                  alignItems: 'center',
+                  borderRadius: 999,
+                  paddingVertical: 14,
+                  backgroundColor: colors.primary,
+                }}
                 onPress={goDetails}
               >
-                <Text className="text-base text-white" style={{ fontFamily: 'Poppins_600SemiBold' }}>
+                <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 16, color: '#FFFFFF' }}>
                   Next
                 </Text>
               </Pressable>
@@ -485,8 +596,8 @@ export default function AddMemberScreen() {
 
         {step === 1 ? (
           <View>
-            <View className="mb-5 items-center">
-              <Pressable onPress={() => setStep(0)} className="relative">
+            <View style={{ marginBottom: 20, alignItems: 'center' }}>
+              <Pressable onPress={() => setStep(0)} style={{ position: 'relative' }}>
                 {photoUri ? (
                   <Image
                     source={{ uri: photoUri }}
@@ -494,13 +605,31 @@ export default function AddMemberScreen() {
                     contentFit="cover"
                   />
                 ) : (
-                  <View className="h-22 w-22 h-[88px] w-[88px] items-center justify-center rounded-full bg-app-chip dark:bg-dark-elevated">
-                    <Ionicons name="person" size={36} color="#9CA3AF" />
+                  <View
+                    style={{
+                      height: 88,
+                      width: 88,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: 44,
+                      backgroundColor: colors.elevated,
+                    }}
+                  >
+                    <Ionicons name="person" size={36} color={colors.muted} />
                   </View>
                 )}
                 <View
-                  className="absolute bottom-0 right-0 h-7 w-7 items-center justify-center rounded-full"
-                  style={{ backgroundColor: colors.primary }}
+                  style={{
+                    position: 'absolute',
+                    bottom: 0,
+                    right: 0,
+                    height: 28,
+                    width: 28,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: 14,
+                    backgroundColor: colors.primary,
+                  }}
                 >
                   <Ionicons name="pencil" size={12} color="#FFFFFF" />
                 </View>
@@ -513,21 +642,33 @@ export default function AddMemberScreen() {
               name="full_name"
               render={({ field: { onChange, value } }) => (
                 <TextInput
-                  className={`${inputBg} mb-1 text-base text-app-text dark:text-white`}
-                  style={{ fontFamily: 'Poppins_400Regular' }}
+                  style={{
+                    ...fieldBg,
+                    marginBottom: 4,
+                    fontFamily: 'Poppins_400Regular',
+                    fontSize: 16,
+                    color: colors.text,
+                  }}
                   placeholder="Full name"
-                  placeholderTextColor="#9CA3AF"
+                  placeholderTextColor={colors.muted}
                   value={value}
                   onChangeText={onChange}
                 />
               )}
             />
             {form.formState.errors.full_name ? (
-              <Text className="mb-3 text-xs" style={{ color: colors.primary }}>
+              <Text
+                style={{
+                  marginBottom: 12,
+                  fontSize: 12,
+                  color: colors.primary,
+                  fontFamily: 'Poppins_400Regular',
+                }}
+              >
                 {form.formState.errors.full_name.message}
               </Text>
             ) : (
-              <View className="mb-3" />
+              <View style={{ marginBottom: 12 }} />
             )}
 
             <FieldLabel required>Phone Number</FieldLabel>
@@ -536,10 +677,15 @@ export default function AddMemberScreen() {
               name="phone"
               render={({ field: { onChange, value } }) => (
                 <TextInput
-                  className={`${inputBg} mb-1 text-base text-app-text dark:text-white`}
-                  style={{ fontFamily: 'Poppins_400Regular' }}
+                  style={{
+                    ...fieldBg,
+                    marginBottom: 4,
+                    fontFamily: 'Poppins_400Regular',
+                    fontSize: 16,
+                    color: colors.text,
+                  }}
                   placeholder="10-digit phone"
-                  placeholderTextColor="#9CA3AF"
+                  placeholderTextColor={colors.muted}
                   keyboardType="number-pad"
                   maxLength={10}
                   value={value}
@@ -548,17 +694,31 @@ export default function AddMemberScreen() {
               )}
             />
             {form.formState.errors.phone ? (
-              <Text className="mb-3 text-xs" style={{ color: colors.primary }}>
+              <Text
+                style={{
+                  marginBottom: 12,
+                  fontSize: 12,
+                  color: colors.primary,
+                  fontFamily: 'Poppins_400Regular',
+                }}
+              >
                 {form.formState.errors.phone.message}
               </Text>
             ) : (
-              <View className="mb-3" />
+              <View style={{ marginBottom: 12 }} />
             )}
 
-            <View className="mb-2 flex-row items-center justify-between">
+            <View
+              style={{
+                marginBottom: 8,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
               <FieldLabel style={{ marginBottom: 0 }}>WhatsApp</FieldLabel>
               <Pressable
-                className="flex-row items-center gap-2"
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
                 onPress={() => {
                   const next = !sameAsPhone;
                   form.setValue('sameAsPhone', next);
@@ -566,14 +726,20 @@ export default function AddMemberScreen() {
                 }}
               >
                 <View
-                  className={`h-5 w-5 items-center justify-center rounded ${
-                    sameAsPhone ? '' : 'border border-app-muted'
-                  }`}
-                  style={sameAsPhone ? { backgroundColor: colors.primary } : undefined}
+                  style={{
+                    height: 20,
+                    width: 20,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: 4,
+                    backgroundColor: sameAsPhone ? colors.primary : 'transparent',
+                    borderWidth: sameAsPhone ? 0 : 1,
+                    borderColor: colors.muted,
+                  }}
                 >
                   {sameAsPhone ? <Ionicons name="checkmark" size={14} color="#FFF" /> : null}
                 </View>
-                <Text className="text-xs text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_400Regular' }}>
+                <Text style={{ fontFamily: 'Poppins_400Regular', fontSize: 12, color: colors.muted }}>
                   Same as phone
                 </Text>
               </Pressable>
@@ -583,10 +749,16 @@ export default function AddMemberScreen() {
               name="whatsapp"
               render={({ field: { onChange, value } }) => (
                 <TextInput
-                  className={`${inputBg} mb-4 text-base text-app-text dark:text-white`}
-                  style={{ fontFamily: 'Poppins_400Regular', opacity: sameAsPhone ? 0.55 : 1 }}
+                  style={{
+                    ...fieldBg,
+                    marginBottom: 16,
+                    fontFamily: 'Poppins_400Regular',
+                    fontSize: 16,
+                    color: colors.text,
+                    opacity: sameAsPhone ? 0.55 : 1,
+                  }}
                   placeholder="WhatsApp number"
-                  placeholderTextColor="#9CA3AF"
+                  placeholderTextColor={colors.muted}
                   keyboardType="number-pad"
                   maxLength={10}
                   editable={!sameAsPhone}
@@ -597,19 +769,23 @@ export default function AddMemberScreen() {
             />
 
             <FieldLabel>Gender</FieldLabel>
-            <View className="mb-4 flex-row gap-2">
+            <View style={{ marginBottom: 16, flexDirection: 'row', gap: 8 }}>
               {(['Male', 'Female', 'Other'] as const).map((g) => {
                 const selected = form.watch('gender') === g;
                 return (
                   <Pressable
                     key={g}
                     onPress={() => form.setValue('gender', g)}
-                    className="flex-1 items-center rounded-2xl bg-white py-3 dark:bg-dark-card"
                     style={{
                       position: 'relative',
                       overflow: 'visible',
-                      borderWidth: selected ? 2 : 1,
-                      borderColor: selected ? colors.primary : 'transparent',
+                      flex: 1,
+                      alignItems: 'center',
+                      borderRadius: 16,
+                      paddingVertical: 12,
+                      backgroundColor: colors.card,
+                      borderWidth: selected ? 2 : 0,
+                      borderColor: colors.primary,
                     }}
                   >
                     {selected ? (
@@ -630,31 +806,30 @@ export default function AddMemberScreen() {
                         <Ionicons name="checkmark" size={12} color="#FFF" />
                       </View>
                     ) : null}
-                    <Text
-                      className="text-app-text dark:text-white"
-                      style={{ fontFamily: 'Poppins_500Medium' }}
-                    >
-                      {g}
-                    </Text>
+                    <Text style={{ fontFamily: 'Poppins_500Medium', color: colors.text }}>{g}</Text>
                   </Pressable>
                 );
               })}
             </View>
 
             <FieldLabel>Batch</FieldLabel>
-            <View className="mb-4 flex-row gap-2">
+            <View style={{ marginBottom: 16, flexDirection: 'row', gap: 8 }}>
               {(['Morning', 'Evening'] as const).map((b) => {
                 const selected = form.watch('batch') === b;
                 return (
                   <Pressable
                     key={b}
                     onPress={() => form.setValue('batch', b)}
-                    className="flex-1 items-center rounded-2xl bg-white py-3.5 dark:bg-dark-card"
                     style={{
                       position: 'relative',
                       overflow: 'visible',
-                      borderWidth: selected ? 2 : 1,
-                      borderColor: selected ? colors.primary : 'transparent',
+                      flex: 1,
+                      alignItems: 'center',
+                      borderRadius: 16,
+                      paddingVertical: 14,
+                      backgroundColor: colors.card,
+                      borderWidth: selected ? 2 : 0,
+                      borderColor: colors.primary,
                     }}
                   >
                     {selected ? (
@@ -675,42 +850,52 @@ export default function AddMemberScreen() {
                         <Ionicons name="checkmark" size={12} color="#FFF" />
                       </View>
                     ) : null}
-                    <Text
-                      className="text-app-text dark:text-white"
-                      style={{ fontFamily: 'Poppins_600SemiBold' }}
-                    >
-                      {b}
-                    </Text>
+                    <Text style={{ fontFamily: 'Poppins_600SemiBold', color: colors.text }}>{b}</Text>
                   </Pressable>
                 );
               })}
             </View>
 
             <Pressable
-              className="mb-4 flex-row items-center justify-between rounded-2xl bg-app-chip px-4 py-4 dark:bg-dark-elevated"
+              style={{
+                marginBottom: 16,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                borderRadius: 16,
+                backgroundColor: colors.elevated,
+                paddingHorizontal: 16,
+                paddingVertical: 16,
+              }}
               onPress={() => setMoreOpen((v) => !v)}
             >
-              <Text className="text-sm text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
+              <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 13, color: colors.text }}>
                 More details (Date of birth, Age, Address)
               </Text>
               <Ionicons
                 name={moreOpen ? 'chevron-up' : 'chevron-down'}
                 size={18}
-                color="#9CA3AF"
+                color={colors.muted}
               />
             </Pressable>
 
             {moreOpen ? (
-              <View className="mb-2">
+              <View style={{ marginBottom: 8 }}>
                 <FieldLabel>Date of birth</FieldLabel>
                 <Pressable
-                  className={`${inputBg} mb-3 flex-row items-center justify-between`}
+                  style={{
+                    ...fieldBg,
+                    marginBottom: 12,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
                   onPress={() => setShowDobPicker(true)}
                 >
-                  <Text className="text-base text-app-text dark:text-white" style={{ fontFamily: 'Poppins_400Regular' }}>
+                  <Text style={{ fontFamily: 'Poppins_400Regular', fontSize: 16, color: colors.text }}>
                     {form.watch('dob') ? formatDayMonth(form.watch('dob')!) : 'Select DOB'}
                   </Text>
-                  <Ionicons name="calendar" size={18} color="#9CA3AF" />
+                  <Ionicons name="calendar" size={18} color={colors.muted} />
                 </Pressable>
                 {showDobPicker ? (
                   <DateTimePicker
@@ -735,10 +920,17 @@ export default function AddMemberScreen() {
                   name="address"
                   render={({ field: { onChange, value } }) => (
                     <TextInput
-                      className={`${inputBg} mb-3 text-base text-app-text dark:text-white`}
-                      style={{ fontFamily: 'Poppins_400Regular' }}
+                      style={{
+                        ...fieldBg,
+                        marginBottom: 12,
+                        fontFamily: 'Poppins_400Regular',
+                        fontSize: 16,
+                        color: colors.text,
+                        minHeight: 80,
+                        textAlignVertical: 'top',
+                      }}
                       placeholder="Address"
-                      placeholderTextColor="#9CA3AF"
+                      placeholderTextColor={colors.muted}
                       value={value ?? ''}
                       onChangeText={onChange}
                       multiline
@@ -749,11 +941,16 @@ export default function AddMemberScreen() {
             ) : null}
 
             <Pressable
-              className="mt-2 items-center rounded-full py-3.5"
-              style={{ backgroundColor: colors.primary }}
+              style={{
+                marginTop: 8,
+                alignItems: 'center',
+                borderRadius: 999,
+                paddingVertical: 14,
+                backgroundColor: colors.primary,
+              }}
               onPress={goPlan}
             >
-              <Text className="text-base text-white" style={{ fontFamily: 'Poppins_600SemiBold' }}>
+              <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 16, color: '#FFFFFF' }}>
                 Next
               </Text>
             </Pressable>
@@ -762,7 +959,16 @@ export default function AddMemberScreen() {
 
         {step === 2 ? (
           <View>
-            <View className="mb-5 flex-row items-center rounded-2xl bg-white p-3 dark:bg-dark-card">
+            <View
+              style={{
+                marginBottom: 20,
+                flexDirection: 'row',
+                alignItems: 'center',
+                borderRadius: 16,
+                backgroundColor: colors.card,
+                padding: 12,
+              }}
+            >
               {photoUri ? (
                 <Image
                   source={{ uri: photoUri }}
@@ -770,19 +976,40 @@ export default function AddMemberScreen() {
                   contentFit="cover"
                 />
               ) : (
-                <View className="h-[52px] w-[52px] items-center justify-center rounded-full bg-app-chip dark:bg-dark-elevated">
-                  <Ionicons name="person" size={22} color="#9CA3AF" />
+                <View
+                  style={{
+                    height: 52,
+                    width: 52,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: 26,
+                    backgroundColor: colors.elevated,
+                  }}
+                >
+                  <Ionicons name="person" size={22} color={colors.muted} />
                 </View>
               )}
-              <View className="ml-3 flex-1">
-                <Text
-                  className="text-base text-app-text dark:text-white"
-                  style={{ fontFamily: 'Poppins_600SemiBold' }}
-                >
+              <View style={{ marginLeft: 12, flex: 1 }}>
+                <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 16, color: colors.text }}>
                   {fullName || 'New member'}
                 </Text>
-                <View className="mt-1 self-start rounded-full px-2.5 py-1" style={{ backgroundColor: `${colors.statusNew}33` }}>
-                  <Text className="text-[11px]" style={{ fontFamily: 'Poppins_500Medium', color: colors.statusNew }}>
+                <View
+                  style={{
+                    marginTop: 4,
+                    alignSelf: 'flex-start',
+                    borderRadius: 999,
+                    paddingHorizontal: 10,
+                    paddingVertical: 4,
+                    backgroundColor: `${colors.statusNew}33`,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: 'Poppins_500Medium',
+                      fontSize: 11,
+                      color: colors.statusNew,
+                    }}
+                  >
                     New member
                   </Text>
                 </View>
@@ -790,8 +1017,12 @@ export default function AddMemberScreen() {
             </View>
 
             <Text
-              className="mb-3 text-lg text-app-text dark:text-white"
-              style={{ fontFamily: 'Poppins_700Bold' }}
+              style={{
+                marginBottom: 12,
+                fontFamily: 'Poppins_700Bold',
+                fontSize: 18,
+                color: colors.text,
+              }}
             >
               Select Plan
               <Text style={{ color: colors.primary }}> *</Text>
@@ -801,8 +1032,12 @@ export default function AddMemberScreen() {
               <ActivityIndicator color={colors.primary} />
             ) : plans.length === 0 ? (
               <Text
-                className="mb-4 text-sm"
-                style={{ fontFamily: 'Poppins_400Regular', color: colors.primary }}
+                style={{
+                  marginBottom: 16,
+                  fontFamily: 'Poppins_400Regular',
+                  fontSize: 14,
+                  color: colors.primary,
+                }}
               >
                 No plans found. Run migration 010 to seed default plans.
               </Text>
@@ -814,31 +1049,47 @@ export default function AddMemberScreen() {
                   <Pressable
                     key={plan.id}
                     onPress={() => selectPlan(plan.id)}
-                    className={`relative mb-3 rounded-2xl bg-white p-4 dark:bg-dark-card ${
-                      selected ? 'border-2' : 'border border-transparent'
-                    }`}
-                    style={selected ? { borderColor: colors.primary } : undefined}
+                    style={{
+                      position: 'relative',
+                      marginBottom: 12,
+                      borderRadius: 16,
+                      backgroundColor: colors.card,
+                      padding: 16,
+                      borderWidth: selected ? 2 : 0,
+                      borderColor: colors.primary,
+                    }}
                   >
                     {selected ? (
                       <View
-                        className="absolute -right-2 -top-2 h-7 w-7 items-center justify-center rounded-full"
-                        style={{ backgroundColor: colors.primary }}
+                        style={{
+                          position: 'absolute',
+                          right: -8,
+                          top: -8,
+                          height: 28,
+                          width: 28,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          borderRadius: 14,
+                          backgroundColor: colors.primary,
+                        }}
                       >
                         <Ionicons name="checkmark" size={16} color="#FFF" />
                       </View>
                     ) : null}
-                    <View className="flex-row items-center justify-between">
-                      <Text
-                        className="text-base text-app-text dark:text-white"
-                        style={{ fontFamily: 'Poppins_600SemiBold' }}
-                      >
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                      }}
+                    >
+                      <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 16, color: colors.text }}>
                         {plan.duration_months} Month{plan.duration_months > 1 ? 's' : ''}
                       </Text>
                       {selected ? (
-                        <View className="flex-row items-center" style={{ gap: 4 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                           <Text
-                            className="text-base text-app-text dark:text-white"
-                            style={{ fontFamily: 'Poppins_700Bold' }}
+                            style={{ fontFamily: 'Poppins_700Bold', fontSize: 16, color: colors.text }}
                           >
                             ₹
                           </Text>
@@ -873,18 +1124,19 @@ export default function AddMemberScreen() {
                           </Pressable>
                         </View>
                       ) : (
-                        <Text
-                          className="text-base text-app-text dark:text-white"
-                          style={{ fontFamily: 'Poppins_700Bold' }}
-                        >
+                        <Text style={{ fontFamily: 'Poppins_700Bold', fontSize: 16, color: colors.text }}>
                           {formatINR(price)}
                         </Text>
                       )}
                     </View>
                     {plan.duration_months === 1 ? (
                       <Text
-                        className="mt-1 text-xs"
-                        style={{ fontFamily: 'Poppins_400Regular', color: colors.primary }}
+                        style={{
+                          marginTop: 4,
+                          fontFamily: 'Poppins_400Regular',
+                          fontSize: 12,
+                          color: colors.primary,
+                        }}
                       >
                         Popular • Best value
                       </Text>
@@ -894,45 +1146,59 @@ export default function AddMemberScreen() {
               })
             )}
 
-            <View className="mb-4 flex-row items-center justify-between rounded-2xl bg-white px-4 py-3 dark:bg-dark-card">
-              <View className="flex-row items-center gap-2">
+            <View
+              style={{
+                marginBottom: 16,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                borderRadius: 16,
+                backgroundColor: colors.card,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Ionicons name="barbell" size={18} color={colors.primary} />
-                <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
-                  With Trainer
-                </Text>
+                <Text style={{ fontFamily: 'Poppins_500Medium', color: colors.text }}>With Trainer</Text>
               </View>
-              <View className="flex-row items-center gap-3">
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 {selectedPlan ? (
-                  <Text className="text-sm text-app-muted dark:text-dark-muted">
+                  <Text style={{ fontFamily: 'Poppins_400Regular', fontSize: 14, color: colors.muted }}>
                     +{formatINR(selectedPlan.price_with_trainer - selectedPlan.price_without_trainer)}
                   </Text>
                 ) : null}
                 <Switch
                   value={withTrainer}
                   onValueChange={toggleTrainer}
-                  trackColor={{ false: '#3A3A3A', true: colors.primary }}
+                  trackColor={{ false: colors.elevated, true: colors.primary }}
                   thumbColor="#FFFFFF"
                 />
               </View>
             </View>
 
-            <View className="mb-4 flex-row gap-3">
-              <View className="flex-1">
+            <View style={{ marginBottom: 16, flexDirection: 'row', gap: 12 }}>
+              <View style={{ flex: 1 }}>
                 <FieldLabel required>Joining date</FieldLabel>
                 <Pressable
-                  className={`${inputBg} flex-row items-center justify-between`}
+                  style={{
+                    ...fieldBg,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
                   onPress={() => setShowDatePicker(true)}
                 >
-                  <Text className="text-base text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
+                  <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 16, color: colors.text }}>
                     {formatDayMonth(joiningDate)}
                   </Text>
-                  <Ionicons name="calendar" size={18} color="#9CA3AF" />
+                  <Ionicons name="calendar" size={18} color={colors.muted} />
                 </Pressable>
               </View>
-              <View className="flex-1">
+              <View style={{ flex: 1 }}>
                 <FieldLabel>Valid upto</FieldLabel>
-                <View className={`${inputBg}`}>
-                  <Text className="text-base text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
+                <View style={fieldBg}>
+                  <Text style={{ fontFamily: 'Poppins_500Medium', fontSize: 16, color: colors.text }}>
                     {validUpto ? formatDayMonth(validUpto) : '—'}
                   </Text>
                 </View>
@@ -954,22 +1220,35 @@ export default function AddMemberScreen() {
             ) : null}
 
             <Pressable
-              className="mb-3 flex-row items-center gap-3 rounded-2xl bg-white px-4 py-3 dark:bg-dark-card"
+              style={{
+                marginBottom: 12,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                borderRadius: 16,
+                backgroundColor: colors.card,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+              }}
               onPress={() => setPaid((v) => !v)}
             >
               <View
-                className={`h-5 w-5 items-center justify-center rounded ${
-                  paid ? '' : 'border border-app-muted'
-                }`}
-                style={paid ? { backgroundColor: colors.primary } : undefined}
+                style={{
+                  height: 20,
+                  width: 20,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: 4,
+                  backgroundColor: paid ? colors.primary : 'transparent',
+                  borderWidth: paid ? 0 : 1,
+                  borderColor: colors.muted,
+                }}
               >
                 {paid ? <Ionicons name="checkmark" size={14} color="#FFF" /> : null}
               </View>
-              <View className="flex-1">
-                <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
-                  Paid
-                </Text>
-                <Text className="text-xs text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_400Regular' }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: 'Poppins_500Medium', color: colors.text }}>Paid</Text>
+                <Text style={{ fontFamily: 'Poppins_400Regular', fontSize: 12, color: colors.muted }}>
                   {paid
                     ? 'Creates a payment for the plan price now'
                     : 'Leave unchecked if they will pay later'}
@@ -978,24 +1257,30 @@ export default function AddMemberScreen() {
             </Pressable>
 
             {paid ? (
-              <View className="mb-4">
+              <View style={{ marginBottom: 16 }}>
                 <FieldLabel>Payment mode</FieldLabel>
-                <View className="flex-row gap-2">
-                  {([
-                    { key: 'upi' as const, label: 'UPI' },
-                    { key: 'cash' as const, label: 'Cash' },
-                  ]).map((opt) => {
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {(
+                    [
+                      { key: 'upi' as const, label: 'UPI' },
+                      { key: 'cash' as const, label: 'Cash' },
+                    ] as const
+                  ).map((opt) => {
                     const selected = paymentMode === opt.key;
                     return (
                       <Pressable
                         key={opt.key}
                         onPress={() => setPaymentMode(opt.key)}
-                        className="flex-1 items-center rounded-2xl bg-white py-3 dark:bg-dark-card"
                         style={{
                           position: 'relative',
                           overflow: 'visible',
-                          borderWidth: selected ? 2 : 1,
-                          borderColor: selected ? colors.primary : 'transparent',
+                          flex: 1,
+                          alignItems: 'center',
+                          borderRadius: 16,
+                          paddingVertical: 12,
+                          backgroundColor: colors.card,
+                          borderWidth: selected ? 2 : 0,
+                          borderColor: colors.primary,
                         }}
                       >
                         {selected ? (
@@ -1016,10 +1301,7 @@ export default function AddMemberScreen() {
                             <Ionicons name="checkmark" size={12} color="#FFF" />
                           </View>
                         ) : null}
-                        <Text
-                          className="text-app-text dark:text-white"
-                          style={{ fontFamily: 'Poppins_500Medium' }}
-                        >
+                        <Text style={{ fontFamily: 'Poppins_500Medium', color: colors.text }}>
                           {opt.label}
                         </Text>
                       </Pressable>
@@ -1029,64 +1311,86 @@ export default function AddMemberScreen() {
               </View>
             ) : null}
 
-            <View className="mb-4 rounded-2xl bg-white p-4 dark:bg-dark-card">
-              <Text className="mb-3 text-xs uppercase text-app-muted dark:text-dark-muted" style={{ fontFamily: 'Poppins_500Medium' }}>
+            <View
+              style={{
+                marginBottom: 16,
+                borderRadius: 16,
+                backgroundColor: colors.card,
+                padding: 16,
+              }}
+            >
+              <Text
+                style={{
+                  marginBottom: 12,
+                  fontFamily: 'Poppins_500Medium',
+                  fontSize: 12,
+                  textTransform: 'uppercase',
+                  color: colors.muted,
+                }}
+              >
                 Summary
               </Text>
-              <View className="mb-2 flex-row justify-between">
-                <Text className="text-app-muted dark:text-dark-muted">Plan</Text>
-                <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
+              <View style={{ marginBottom: 8, flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ color: colors.muted }}>Plan</Text>
+                <Text style={{ fontFamily: 'Poppins_500Medium', color: colors.text }}>
                   {selectedPlan ? `${selectedPlan.duration_months} Months` : '—'}
                 </Text>
               </View>
-              <View className="mb-2 flex-row justify-between">
-                <Text className="text-app-muted dark:text-dark-muted">Trainer</Text>
-                <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
+              <View style={{ marginBottom: 8, flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ color: colors.muted }}>Trainer</Text>
+                <Text style={{ fontFamily: 'Poppins_500Medium', color: colors.text }}>
                   {withTrainer ? 'Yes' : 'No'}
                 </Text>
               </View>
-              <View className="mb-2 flex-row justify-between">
-                <Text className="text-app-muted dark:text-dark-muted">Valid upto</Text>
-                <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
+              <View style={{ marginBottom: 8, flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ color: colors.muted }}>Valid upto</Text>
+                <Text style={{ fontFamily: 'Poppins_500Medium', color: colors.text }}>
                   {validUpto ? formatDayMonth(validUpto) : '—'}
                 </Text>
               </View>
-              <View className="mb-2 flex-row justify-between">
-                <Text className="text-app-muted dark:text-dark-muted">Paid</Text>
-                <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_500Medium' }}>
+              <View style={{ marginBottom: 8, flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ color: colors.muted }}>Paid</Text>
+                <Text style={{ fontFamily: 'Poppins_500Medium', color: colors.text }}>
                   {paid ? 'Yes' : 'No'}
                 </Text>
               </View>
-              <View className="flex-row justify-between">
-                <Text className="text-app-text dark:text-white" style={{ fontFamily: 'Poppins_700Bold' }}>
-                  Amount
-                </Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ fontFamily: 'Poppins_700Bold', color: colors.text }}>Amount</Text>
                 <Text style={{ fontFamily: 'Poppins_700Bold', color: colors.primary }}>
                   {formatINR(chargeAmount)}
                 </Text>
               </View>
               {!paid ? (
                 <Text
-                  className="mt-3 text-xs text-app-muted dark:text-dark-muted"
-                  style={{ fontFamily: 'Poppins_400Regular' }}
+                  style={{
+                    marginTop: 12,
+                    fontFamily: 'Poppins_400Regular',
+                    fontSize: 12,
+                    color: colors.muted,
+                  }}
                 >
                   No payment is created yet. Add a payment later from the member profile.
                 </Text>
               ) : null}
             </View>
 
-            <View className="mb-5" />
+            <View style={{ marginBottom: 20 }} />
 
             <Pressable
-              className="items-center rounded-full py-3.5"
-              style={{ backgroundColor: colors.primary }}
+              style={{
+                alignItems: 'center',
+                borderRadius: 999,
+                paddingVertical: 14,
+                backgroundColor: colors.primary,
+                opacity: saving ? 0.7 : 1,
+              }}
               onPress={onSave}
               disabled={saving}
             >
               {saving ? (
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
-                <Text className="text-base text-white" style={{ fontFamily: 'Poppins_600SemiBold' }}>
+                <Text style={{ fontFamily: 'Poppins_600SemiBold', fontSize: 16, color: '#FFFFFF' }}>
                   Save Member
                 </Text>
               )}

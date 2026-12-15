@@ -14,7 +14,6 @@ import { RevenueChart } from '@/components/home/revenue-chart';
 import { MemberAvatar } from '@/components/members/member-avatar';
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
 import { HomeSkeleton } from '@/components/ui/skeleton';
-import { openWhatsApp } from '@/lib/contact';
 import { useFloatingTabBarClearance } from '@/lib/floating-tab-bar';
 import { formatINR } from '@/lib/format';
 import {
@@ -22,6 +21,8 @@ import {
   type MonthlyRevenuePoint,
 } from '@/lib/queries/gym-data';
 import { useAppTheme } from '@/lib/theme-context';
+import { openMemberWhatsApp } from '@/lib/whatsapp-member-message';
+import { useUiStore } from '@/store/ui-store';
 
 function StatCard({
   label,
@@ -86,6 +87,7 @@ function StatCard({
 export default function HomeScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
+  const showToast = useUiStore((s) => s.showToast);
   const listBottomPad = useFloatingTabBarClearance();
   const { contentPadTop } = useDashboardHeroLayout();
 
@@ -455,7 +457,9 @@ export default function HomeScreen() {
                     style={{ backgroundColor: '#25D366' }}
                     onPress={(e) => {
                       e.stopPropagation?.();
-                      openWhatsApp(member.phone);
+                      void openMemberWhatsApp(member).catch(() =>
+                        showToast('Couldn’t open WhatsApp')
+                      );
                     }}
                   >
                     <Ionicons name="logo-whatsapp" size={20} color="#FFFFFF" />

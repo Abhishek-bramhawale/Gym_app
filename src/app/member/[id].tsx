@@ -32,7 +32,7 @@ import { UploadProgressDialog } from '@/components/ui/upload-progress-dialog';
 import { useUploadProgress } from '@/hooks/use-upload-progress';
 import { ageFromDob } from '@/lib/add-days';
 import { UploadAbortedError } from '@/lib/cloudinary';
-import { openCall, openWhatsApp } from '@/lib/contact';
+import { openCall } from '@/lib/contact';
 import { formatINR } from '@/lib/format';
 import { calendarDateFromTimestamp, formatDayMonth, todayIST } from '@/lib/ist';
 import { pickFromGallery } from '@/lib/image';
@@ -44,6 +44,7 @@ import { setMemberRemindersPaused } from '@/lib/queries/member-reminders';
 import { supabase } from '@/lib/supabase';
 import { useAppTheme } from '@/lib/theme-context';
 import { uploadMemberAvatar } from '@/lib/upload-avatar';
+import { openMemberWhatsApp } from '@/lib/whatsapp-member-message';
 import { useUiStore } from '@/store/ui-store';
 
 function avatarStoragePath(photoUrl: string): string | null {
@@ -680,7 +681,11 @@ export default function MemberProfileScreen() {
                   label: 'WhatsApp',
                   icon: 'logo-whatsapp' as const,
                   color: '#25D366',
-                  onPress: () => openWhatsApp(whatsappNumber),
+                  onPress: () =>
+                    void openMemberWhatsApp({
+                      ...data,
+                      phone: whatsappNumber || data.phone,
+                    }).catch(() => showToast('Couldn’t open WhatsApp')),
                 },
                 {
                   key: 'payment',

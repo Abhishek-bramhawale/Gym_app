@@ -8,6 +8,7 @@ export type MemberRow = {
   batch: string | null;
   created_at: string;
   joining_date?: string | null;
+  dob?: string | null;
   intended_plan_id?: string | null;
   intended_with_trainer?: boolean;
   /** Denormalized from intended plan join when available */

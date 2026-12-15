@@ -5,17 +5,14 @@ import { ActivityIndicator, Text, View } from 'react-native';
 
 import { DraggableBottomSheet } from '@/components/ui/draggable-bottom-sheet';
 import { PressableHighlight } from '@/components/ui/pressable-highlight';
-import { openCall, openWhatsApp } from '@/lib/contact';
-import { formatDayMonth } from '@/lib/ist';
+import { openCall } from '@/lib/contact';
+import { daysBetween, todayIST } from '@/lib/ist';
 import {
   type AppNotification,
   type NotificationType,
 } from '@/lib/queries/notifications';
-import {
-  fillWhatsAppTemplate,
-  loadWhatsAppTemplates,
-} from '@/lib/settings-storage';
 import { supabase } from '@/lib/supabase';
+import { openMemberWhatsApp } from '@/lib/whatsapp-member-message';
 import { useAppTheme } from '@/lib/theme-context';
 import { useUiStore } from '@/store/ui-store';
 
@@ -24,6 +21,7 @@ type MemberContact = {
   full_name: string;
   phone: string | null;
   whatsapp: string | null;
+  dob: string | null;
   end_date: string | null;
   plan_name: string | null;
   duration_months: number | null;
@@ -43,7 +41,7 @@ type ActionDef = {
 async function fetchMemberContact(memberId: string): Promise<MemberContact | null> {
   const { data: member, error } = await supabase
     .from('members')
-    .select('id, full_name, phone, whatsapp')
+    .select('id, full_name, phone, whatsapp, dob')
     .eq('id', memberId)
     .maybeSingle();
 
@@ -70,6 +68,7 @@ async function fetchMemberContact(memberId: string): Promise<MemberContact | nul
     full_name: member.full_name,
     phone: member.phone,
     whatsapp: member.whatsapp,
+    dob: member.dob ?? null,
     end_date: latestByEnd?.end_date ?? null,
     plan_name: latestByEnd?.plan_name ?? null,
     duration_months: latestByEnd?.duration_months ?? null,
@@ -79,12 +78,6 @@ async function fetchMemberContact(memberId: string): Promise<MemberContact | nul
 function contactPhone(m: MemberContact): string | null {
   const raw = (m.whatsapp || m.phone || '').trim();
   return raw || null;
-}
-
-function planLabel(m: MemberContact): string {
-  if (m.plan_name?.trim()) return m.plan_name.trim();
-  if (m.duration_months) return `${m.duration_months} Months`;
-  return 'membership';
 }
 
 function typeHeading(type: NotificationType): string {
@@ -135,36 +128,35 @@ export function NotificationActionSheet({ notification, visible, onClose }: Prop
     enabled: visible && !!memberId,
   });
 
-  const templatesQuery = useQuery({
-    queryKey: ['whatsapp-templates'],
-    queryFn: loadWhatsAppTemplates,
-    enabled: visible,
-  });
-
   const member = memberQuery.data ?? null;
   const phone = member ? contactPhone(member) : null;
-  const templates = templatesQuery.data;
-  const loading = (memberId && memberQuery.isLoading) || templatesQuery.isLoading;
+  const loading = !!(memberId && memberQuery.isLoading);
   const type = notification?.type;
   const name = member?.full_name ?? notification?.title ?? 'Member';
 
-  async function sendWhatsApp(kind: 'birthday' | 'expiry') {
-    if (!member || !phone || !templates) {
+  async function sendWhatsApp() {
+    if (!member || !phone) {
       showToast('No WhatsApp number on this member');
       return;
     }
 
-    const vars = {
-      name: member.full_name,
-      date: member.end_date ? formatDayMonth(member.end_date) : '',
-      amount: '',
-      plan: planLabel(member),
-    };
-
-    const template = kind === 'birthday' ? templates.birthday : templates.expiry;
+    const today = todayIST();
+    const days = member.end_date ? daysBetween(today, member.end_date) : null;
+    const status =
+      days == null ? 'none' : days < 0 ? 'expired' : days <= 7 ? 'expiring' : 'active';
 
     try {
-      await openWhatsApp(phone, fillWhatsAppTemplate(template, vars));
+      await openMemberWhatsApp({
+        full_name: member.full_name,
+        phone: member.phone,
+        whatsapp: member.whatsapp,
+        dob: member.dob,
+        status,
+        end_date: member.end_date,
+        days_to_expiry: days,
+        duration_months: member.duration_months,
+        plan_name: member.plan_name,
+      });
       onClose();
     } catch {
       showToast('Couldn’t open WhatsApp');
@@ -206,7 +198,7 @@ export function NotificationActionSheet({ notification, visible, onClose }: Prop
       subtitle: 'Opens chat with birthday message filled in',
       color: '#25D366',
       iconBg: '#E8F8EF',
-      onPress: () => void sendWhatsApp('birthday'),
+      onPress: () => void sendWhatsApp(),
       disabled: !phone,
     });
   }
@@ -219,7 +211,7 @@ export function NotificationActionSheet({ notification, visible, onClose }: Prop
       subtitle: 'Opens chat with expiry message filled in',
       color: '#25D366',
       iconBg: '#E8F8EF',
-      onPress: () => void sendWhatsApp('expiry'),
+      onPress: () => void sendWhatsApp(),
       disabled: !phone,
     });
   }
